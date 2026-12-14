@@ -20,6 +20,8 @@ function p4SalvarToken(t) {
    quando salva, vermelho com ✕ quando falha. */
 var P4_SALVAMENTOS = {
   salvarMilitar: 'Ficha do militar salva',
+  definirSenha: 'Senha criada',
+  alterarMinhaSenha: 'Senha trocada',
   salvarViatura: 'Viatura salva',
   salvarDia: 'Lançamento salvo na carga horária',
   apagarDia: 'Lançamento removido da carga horária',

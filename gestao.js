@@ -519,11 +519,41 @@
     document.getElementById('novoCred').value = '';
     document.getElementById('novoCurso').value = '';
     montarFerias(ex.ferias);
+    document.getElementById('mSenhaStatus').textContent = !m ? 'Novo militar — ele cria a senha no 1º acesso.' :
+      (m.temSenha ? 'Senha definida — ele entra com CPF e senha.' : 'Sem senha — ele cria no 1º acesso com o CPF.');
+    document.getElementById('mSenhaNova').value = '';
+    document.getElementById('mLimparSenha').checked = false;
     document.getElementById('msgMilitar').textContent = '';
     document.getElementById('erroMilitar').textContent = '';
     document.getElementById('editorMilitar').style.display = 'block';
   }
   document.getElementById('btnNovoMilitar').addEventListener('click', function () { abrirMilitar(null); });
+  try {
+    if (localStorage.getItem('p4_login_tipo') === 'cpf') {
+      document.getElementById('blocoMinhaSenha').style.display = '';
+    }
+  } catch (e) {}
+  document.getElementById('btnMinhaSenha').addEventListener('click', function () {
+    var atual = document.getElementById('msAtual').value;
+    var nova = document.getElementById('msNova').value;
+    var msg = document.getElementById('msgMinhaSenha');
+    if (!atual || nova.length < 4) {
+      msg.textContent = 'Informe a senha atual e a nova (mín. 4 caracteres).';
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && r.token && window.p4SalvarToken) p4SalvarToken(r.token);
+        document.getElementById('msAtual').value = '';
+        document.getElementById('msNova').value = '';
+        msg.textContent = 'Senha trocada.';
+      })
+      .withFailureHandler(function (e) {
+        if (falhaAcesso(e)) return;
+        msg.textContent = e.message;
+      })
+      .alterarMinhaSenha(TOKEN, atual, nova);
+  });
   document.getElementById('btnFecharMilitar').addEventListener('click', function () {
     document.getElementById('editorMilitar').style.display = 'none';
   });
@@ -535,6 +565,8 @@
       telefone: g('mTelefone'), cpf: g('mCpf'), endereco: g('mEndereco'),
       ordem: g('mOrdem'), regime: document.getElementById('mRegime').value,
       ativo: document.getElementById('mAtivo').checked,
+      senhaNova: g('mSenhaNova'),
+      limparSenha: document.getElementById('mLimparSenha').checked,
       extras: {
         tpb: lerPeriodos('listaTpb', 'bienio'),
         apcaf: lerPeriodos('listaApcaf', 'ano'),

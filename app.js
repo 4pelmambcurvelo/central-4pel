@@ -78,28 +78,81 @@ function carregarPainel() {
   }, function () {});
 }
 
+var p4CpfPendente = '';
+function p4MostrarBlocoLogin(qual) {
+  document.getElementById('blocoLoginCpf').style.display = qual === 'cpf' ? '' : 'none';
+  document.getElementById('blocoCriarSenha').style.display = qual === 'criar' ? '' : 'none';
+  document.getElementById('blocoLoginCodigo').style.display = qual === 'codigo' ? '' : 'none';
+  document.getElementById('p4LoginErro').textContent = '';
+}
+function p4EntrarComToken(r, tipo) {
+  p4SalvarToken(r.token);
+  try { localStorage.setItem('p4_login_tipo', tipo); } catch (e) {}
+  TOKEN = P4_TOKEN;
+  p4EntrarNoApp();
+}
 function p4TentarEntrar() {
+  var cpf = document.getElementById('p4Cpf').value;
+  var senha = document.getElementById('p4Senha').value;
+  var erro = document.getElementById('p4LoginErro');
+  erro.textContent = '';
+  if (!cpf) { erro.textContent = 'Digite o CPF.'; return; }
+  p4Chamar('entrarComCpf', [cpf, senha], function (r) {
+    if (r && r.ok && r.token) { p4EntrarComToken(r, 'cpf'); return; }
+    if (r && r.criarSenha) {
+      p4CpfPendente = cpf;
+      document.getElementById('criarSenhaTexto').textContent =
+        'Olá, ' + (r.nome || '') + ' — primeiro acesso: crie sua senha.';
+      p4MostrarBlocoLogin('criar');
+      return;
+    }
+    erro.textContent = (r && r.mensagem) || 'Não foi possível entrar.';
+  }, function (e) { erro.textContent = e.message; });
+}
+function p4CriarSenha() {
+  var s1 = document.getElementById('p4NovaSenha').value;
+  var s2 = document.getElementById('p4NovaSenha2').value;
+  var erro = document.getElementById('p4LoginErro');
+  erro.textContent = '';
+  if (s1.length < 4) { erro.textContent = 'A senha deve ter ao menos 4 caracteres.'; return; }
+  if (s1 !== s2) { erro.textContent = 'As senhas não conferem.'; return; }
+  p4Chamar('definirSenha', [p4CpfPendente, s1], function (r) {
+    if (r && r.ok && r.token) p4EntrarComToken(r, 'cpf');
+    else erro.textContent = (r && r.mensagem) || 'Não foi possível criar a senha.';
+  }, function (e) { erro.textContent = e.message; });
+}
+function p4TentarEntrarCodigo() {
   var codigo = document.getElementById('p4Codigo').value;
   var erro = document.getElementById('p4LoginErro');
   erro.textContent = '';
   if (!codigo) { erro.textContent = 'Digite o código.'; return; }
   p4Chamar('entrarComCodigo', [codigo], function (r) {
-    if (r && r.ok && r.token) {
-      p4SalvarToken(r.token);
-      TOKEN = P4_TOKEN;
-      p4EntrarNoApp();
-    } else {
-      erro.textContent = (r && r.mensagem) || 'Código incorreto.';
-    }
+    if (r && r.ok && r.token) p4EntrarComToken(r, 'codigo');
+    else erro.textContent = (r && r.mensagem) || 'Código incorreto.';
   }, function (e) { erro.textContent = e.message; });
 }
 
 document.getElementById('btnP4Entrar').addEventListener('click', p4TentarEntrar);
-document.getElementById('p4Codigo').addEventListener('keydown', function (e) {
+document.getElementById('p4Senha').addEventListener('keydown', function (e) {
   if (e.key === 'Enter') p4TentarEntrar();
+});
+document.getElementById('btnP4CriarSenha').addEventListener('click', p4CriarSenha);
+document.getElementById('btnP4EntrarCodigo').addEventListener('click', p4TentarEntrarCodigo);
+document.getElementById('p4Codigo').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') p4TentarEntrarCodigo();
+});
+document.getElementById('linkCodigo').addEventListener('click', function (e) {
+  e.preventDefault(); p4MostrarBlocoLogin('codigo');
+});
+document.getElementById('linkCpf').addEventListener('click', function (e) {
+  e.preventDefault(); p4MostrarBlocoLogin('cpf');
+});
+document.getElementById('linkVoltarLogin').addEventListener('click', function (e) {
+  e.preventDefault(); p4MostrarBlocoLogin('cpf');
 });
 document.getElementById('btnSair').addEventListener('click', function () {
   p4SalvarToken('');
+  try { localStorage.removeItem('p4_login_tipo'); } catch (e) {}
   TOKEN = '';
   p4MostrarLogin('');
 });

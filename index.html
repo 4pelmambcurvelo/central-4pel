@@ -277,9 +277,26 @@
   <div class="caixa-login">
     <h1>Sistemas — 4 PEL MAMB</h1>
     <div class="subt">2ª Cia PM MAMB · acesso restrito</div>
-    <p style="font-size:14px;color:#444">Digite o <b>código de acesso</b> do grupamento:</p>
-    <input type="text" id="p4Codigo" placeholder="código de acesso" autocomplete="off">
-    <button id="btnP4Entrar">Entrar</button>
+    <div id="blocoLoginCpf">
+      <p style="font-size:14px;color:#444">Entre com seu <b>CPF</b> e sua <b>senha</b>:</p>
+      <input type="text" id="p4Cpf" placeholder="CPF (só números)" inputmode="numeric" autocomplete="username">
+      <input type="password" id="p4Senha" placeholder="senha" autocomplete="current-password">
+      <button id="btnP4Entrar">Entrar</button>
+      <p style="margin:12px 0 0"><a href="#" id="linkCodigo" style="font-size:13px;color:#2e7d32">Entrar com o código do grupamento</a></p>
+    </div>
+    <div id="blocoCriarSenha" style="display:none">
+      <p style="font-size:14px;color:#444" id="criarSenhaTexto">Primeiro acesso: crie sua senha.</p>
+      <input type="password" id="p4NovaSenha" placeholder="nova senha (mín. 4 caracteres)" autocomplete="new-password">
+      <input type="password" id="p4NovaSenha2" placeholder="confirme a senha" autocomplete="new-password">
+      <button id="btnP4CriarSenha">Criar senha e entrar</button>
+      <p style="margin:12px 0 0"><a href="#" id="linkVoltarLogin" style="font-size:13px;color:#2e7d32">Voltar</a></p>
+    </div>
+    <div id="blocoLoginCodigo" style="display:none">
+      <p style="font-size:14px;color:#444">Digite o <b>código de acesso</b> do grupamento:</p>
+      <input type="text" id="p4Codigo" placeholder="código de acesso" autocomplete="off">
+      <button id="btnP4EntrarCodigo">Entrar</button>
+      <p style="margin:12px 0 0"><a href="#" id="linkCpf" style="font-size:13px;color:#2e7d32">Entrar com CPF e senha</a></p>
+    </div>
     <div id="p4LoginErro"></div>
   </div>
 </div>
@@ -616,6 +633,15 @@
       <div id="resumoMilitar" style="margin:10px 0;"></div>
       <button class="btn" id="btnEditarMilitar" disabled>Editar ficha</button>
       <button class="btn sec" id="btnNovoMilitar">Novo militar</button>
+      <div id="blocoMinhaSenha" style="display:none;margin-top:14px;border-top:1px solid #ddd;padding-top:10px">
+        <b>Trocar minha senha</b>
+        <div class="duas" style="margin-top:6px">
+          <div><label for="msAtual">Senha atual</label><input type="password" id="msAtual" style="width:100%;"></div>
+          <div><label for="msNova">Nova senha</label><input type="password" id="msNova" style="width:100%;"></div>
+        </div>
+        <button class="btn sec" id="btnMinhaSenha" style="margin-top:8px">Trocar senha</button>
+        <div class="msg" id="msgMinhaSenha"></div>
+      </div>
       <div class="editor" id="editorMilitar" style="display:none">
         <h3 id="editorMilitarTitulo">Ficha do militar</h3>
         <div class="duas">
@@ -662,6 +688,12 @@
         <h4 class="ficha-sec">Férias e férias-prêmio · vão para a Carga Horária</h4>
         <div id="listaFerias"></div>
         <button class="btn sec" id="btnAddFerias" type="button">+ Adicionar período</button>
+        <h4 class="ficha-sec">Acesso ao site (login por CPF)</h4>
+        <p class="sub" id="mSenhaStatus" style="margin:2px 0 8px"></p>
+        <div class="duas">
+          <div><label for="mSenhaNova">Redefinir senha (só administrador)</label><input type="text" id="mSenhaNova" style="width:100%;" placeholder="preencha só para redefinir"></div>
+          <div><label style="font-weight:normal;"><input type="checkbox" id="mLimparSenha"> Limpar a senha (o militar cria outra no 1º acesso)</label></div>
+        </div>
         <label style="font-weight:normal;"><input type="checkbox" id="mAtivo" checked> Ativo</label>
         <button class="btn" id="btnSalvarMilitar">Salvar ficha</button>
         <button class="btn sec" id="btnFecharMilitar">Fechar</button>
@@ -858,11 +890,11 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="shim.js?v=3"></script>
-<script src="mapa.js?v=3"></script>
-<script src="gestao.js?v=3"></script>
-<script src="balcao.js?v=3"></script>
-<script src="agenda.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="shim.js?v=4"></script>
+<script src="mapa.js?v=4"></script>
+<script src="gestao.js?v=4"></script>
+<script src="balcao.js?v=4"></script>
+<script src="agenda.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
