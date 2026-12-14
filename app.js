@@ -33,7 +33,10 @@ function mostrarPagina(nome) {
   });
   if (nome === 'demandas') {
     if (!window.mapaIniciado) iniciarMapa();
-    else if (window.mapa) setTimeout(function () { mapa.invalidateSize(); }, 150);
+    /* O mapa é criado com a página escondida (tamanho zero); ao mostrar a
+       página é preciso recalcular o tamanho, senão os tiles não renderizam. */
+    setTimeout(function () { if (window.mapa) mapa.invalidateSize(); }, 250);
+    setTimeout(function () { if (window.mapa) mapa.invalidateSize(); }, 1200);
   }
   if (nome === 'gestao' && !p4GestaoIniciada) {
     p4GestaoIniciada = true;
