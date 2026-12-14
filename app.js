@@ -96,7 +96,7 @@ function p4TentarEntrar() {
   var senha = document.getElementById('p4Senha').value;
   var erro = document.getElementById('p4LoginErro');
   erro.textContent = '';
-  if (!cpf) { erro.textContent = 'Digite o CPF.'; return; }
+  if (!cpf) { erro.textContent = 'Digite a matrícula ou o CPF.'; return; }
   p4Chamar('entrarComCpf', [cpf, senha], function (r) {
     if (r && r.ok && r.token) { p4EntrarComToken(r, 'cpf'); return; }
     if (r && r.criarSenha) {

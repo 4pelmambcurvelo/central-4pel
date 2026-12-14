@@ -520,7 +520,7 @@
     document.getElementById('novoCurso').value = '';
     montarFerias(ex.ferias);
     document.getElementById('mSenhaStatus').textContent = !m ? 'Novo militar — ele cria a senha no 1º acesso.' :
-      (m.temSenha ? 'Senha definida — ele entra com CPF e senha.' : 'Sem senha — ele cria no 1º acesso com o CPF.');
+      (m.temSenha ? 'Senha definida — ele entra com a matrícula (ou CPF) e a senha.' : 'Sem senha — ele cria no 1º acesso com a matrícula.');
     document.getElementById('mSenhaNova').value = '';
     document.getElementById('mLimparSenha').checked = false;
     document.getElementById('msgMilitar').textContent = '';
