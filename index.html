@@ -77,6 +77,21 @@
   #pg-demandas #modalDataCartao .dia-cartao span { color: #555; font-size: 12.5px; }
   #pg-demandas #modalDataCartao .btn-sec { margin-top: 12px; width: 100%; font-size: 14px; font-weight: bold; padding: 9px; border-radius: 6px; background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; cursor: pointer; }
   #pg-agenda .ag-wrap { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
+  #pg-agenda .ag-cal { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 10px; margin-top: 10px; }
+  #pg-agenda .ag-cal-cab { display: flex; align-items: center; gap: 8px; }
+  #pg-agenda .ag-cal-cab #agMesTitulo { font-weight: bold; font-size: 16px; color: #1b5e20; text-transform: capitalize; flex: 1; text-align: center; }
+  #pg-agenda .ag-cal-cab .ag-btn { margin: 0; padding: 6px 12px; }
+  #pg-agenda .ag-cal-semana { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11.5px; font-weight: bold; color: #777; margin-top: 8px; }
+  #pg-agenda .ag-cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 4px; }
+  #pg-agenda .ag-dia { border: 1px solid #e0e0e0; border-radius: 6px; min-height: 44px; padding: 3px 4px; font-size: 13px; cursor: pointer; background: #fff; box-sizing: border-box; }
+  #pg-agenda .ag-dia.fora { opacity: .35; }
+  #pg-agenda .ag-dia.hoje { border-color: #1b5e20; background: #e8f5e9; font-weight: bold; }
+  #pg-agenda .ag-dia.sel { outline: 2px solid #1b5e20; outline-offset: -2px; }
+  #pg-agenda .ag-dia .qtd { display: inline-block; min-width: 17px; text-align: center; background: #f9a825; color: #fff; border-radius: 9px; font-size: 11px; font-weight: bold; padding: 0 4px; margin-top: 2px; }
+  #pg-agenda .ag-dia .qtd.at { background: #d32f2f; }
+  #pg-agenda .ag-dia .qtd.ok { background: #2e7d32; }
+  #pg-agenda .ag-dia-titulo { margin: 16px 0 0; font-size: 15.5px; color: #1b5e20; text-transform: capitalize; }
+  #pg-agenda .ag-atrasados-titulo { margin: 16px 0 0; font-size: 15.5px; color: #b71c1c; }
   #pg-agenda .ag-titulo { margin: 4px 0 4px; font-size: 19px; color: #1b5e20; }
   #pg-agenda .ag-sub { font-size: 13px; color: #555; line-height: 1.5; margin: 0 0 10px; }
   #pg-agenda .ag-lab { display: block; font-size: 13px; font-weight: bold; margin: 9px 0 3px; }
@@ -718,6 +733,18 @@
       <option>São Romão</option>
       <option>Pirapora</option>
     </select>
+    <div class="ag-cal">
+      <div class="ag-cal-cab">
+        <button class="ag-btn sec" id="btnAgMesAnt" title="Mês anterior">‹</button>
+        <span id="agMesTitulo">Carregando...</span>
+        <button class="ag-btn sec" id="btnAgMesProx" title="Próximo mês">›</button>
+        <button class="ag-btn sec" id="btnAgHoje">Hoje</button>
+      </div>
+      <div class="ag-cal-semana"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
+      <div class="ag-cal-grade" id="agCalGrade"></div>
+    </div>
+    <div id="listaAtrasados"></div>
+    <h3 class="ag-dia-titulo" id="agDiaTitulo"></h3>
     <div id="listaAgenda"><p class="ag-vazio">Carregando...</p></div>
     <div class="ag-novo">
       <h3>Novo compromisso (manual)</h3>

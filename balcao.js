@@ -1,3 +1,4 @@
+
   var GP_POR_MUNICIPIO = {};
   var CENTROS = {};
   var mapaB = null, marcador = null, localMarcado = null;
@@ -36,6 +37,8 @@
       .getConfig();
   }
 
+  var ultimoEnderecoMapa = '';
+
   function marcarLocal(lat, lng, voar) {
     localMarcado = { lat: lat, lng: lng };
     if (!marcador) {
@@ -46,6 +49,40 @@
     if (voar) mapaB.setView([lat, lng], Math.max(mapaB.getZoom(), 15));
     document.getElementById('coords').textContent =
       'Local marcado: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
+    buscarEndereco(lat, lng);
+  }
+
+  /* Busca o endereço do ponto marcado (rua, bairro, cidade) e preenche o
+     campo Endereço sozinho — em geral falta só o número. Não sobrescreve
+     o que a pessoa digitou; nesse caso mostra o endereço achado como dica. */
+  function buscarEndereco(lat, lng) {
+    var campo = document.getElementById('endereco');
+    var coords = document.getElementById('coords');
+    fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat +
+          '&lon=' + lng + '&zoom=18&addressdetails=1')
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.address) return;
+        var a = j.address;
+        var rua = a.road || a.pedestrian || a.path || '';
+        var bairro = a.suburb || a.neighbourhood || a.village || a.hamlet || '';
+        var cidade = a.city || a.town || a.municipality || '';
+        var partes = [];
+        if (rua) partes.push(rua + (a.house_number ? ', ' + a.house_number : ''));
+        if (bairro) partes.push(bairro);
+        if (cidade) partes.push(cidade);
+        var texto = partes.join(' - ');
+        if (!texto) return;
+        if (!campo.value.trim() || campo.value === ultimoEnderecoMapa) {
+          campo.value = texto;
+          ultimoEnderecoMapa = texto;
+          coords.textContent += ' · endereço preenchido pelo mapa' +
+            (a.house_number ? '.' : ' — complete o número, se tiver.');
+        } else {
+          coords.textContent += ' · endereço deste ponto no mapa: ' + texto;
+        }
+      })
+      .catch(function () { /* sem rede: o endereço segue digitado à mão */ });
   }
 
   function mostrarMapa(municipio) {
