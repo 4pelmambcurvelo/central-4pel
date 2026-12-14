@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Sistemas — 4 PEL MAMB</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Arial, Helvetica, sans-serif; background: #eef3ee; color: #222;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    background: #1b3a1b; color: #fff; padding: 22px 18px 18px; text-align: center;
+  }
+  header h1 { font-size: 21px; margin: 0 0 4px; line-height: 1.3; }
+  header .sub { font-size: 13.5px; color: #c8e6c9; line-height: 1.45; }
+  main {
+    width: 100%; max-width: 560px; margin: 0 auto; padding: 16px 14px 8px;
+    flex: 1;
+  }
+  .intro { font-size: 14px; color: #444; text-align: center; margin: 2px 0 14px; line-height: 1.5; }
+  a.card {
+    display: block; background: #fff; border-radius: 10px; text-decoration: none;
+    color: #222; padding: 15px 16px; margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12); border-left: 6px solid #1b3a1b;
+  }
+  a.card:active { background: #e8f5e9; }
+  a.card .t { font-size: 17px; font-weight: bold; color: #1b3a1b; }
+  a.card .d { font-size: 13.5px; color: #555; margin-top: 3px; line-height: 1.45; }
+  a.card .vai { font-size: 12.5px; font-weight: bold; color: #e65100; margin-top: 6px; display: block; }
+  a.card.mapa { border-left-color: #2e7d32; }
+  a.card.gestao { border-left-color: #0d47a1; }
+  a.card.balcao { border-left-color: #6a1b9a; }
+  a.card.responder { border-left-color: #f9a825; }
+  a.card.sala { border-left-color: #00838f; }
+  footer {
+    text-align: center; font-size: 12.5px; color: #777; padding: 10px 18px 22px;
+    line-height: 1.55; max-width: 560px; margin: 0 auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Central de Sistemas — 4 PEL MAMB</h1>
+  <div class="sub">2ª Companhia de Polícia Militar de Meio Ambiente<br>Grupamentos de Curvelo, Buenópolis, Três Marias, São Romão e Pirapora</div>
+</header>
+
+<main>
+  <p class="intro">Guarde <b>só este endereço</b>. Todos os sistemas do pelotão abrem daqui:</p>
+
+  <a class="card mapa" href="https://script.google.com/macros/s/AKfycbxVBv_xQAmjty7MmPN9YcKCPevLsMDhK2ISrOl_0DnyYsC_fB4r5iMVr7qJBxIOqHnh/exec">
+    <span class="t">Mapa MC — 4 PEL</span>
+    <span class="d">Mapa dos pontos de Monitoramento Contínuo, denúncias de balcão e ofícios do MP/PJ, por grupamento.</span>
+    <span class="vai">Abrir o Mapa MC →</span>
+  </a>
+
+  <a class="card gestao" href="https://script.google.com/macros/s/AKfycbxpRvYrOoBQbmm_E7OMVW2IJpFi6r-6rz3ydvSpwqshISZ8rGuyh1Pa9tbu8AvovV_10w/exec">
+    <span class="t">Gestão 4 PEL</span>
+    <span class="d">Efetivo, viaturas e odômetro, carga horária e cartão programa. Uso interno do pelotão.</span>
+    <span class="vai">Abrir a Gestão →</span>
+  </a>
+
+  <a class="card balcao" href="https://script.google.com/macros/s/AKfycbxHz6mctOWxP7YpC4YxYZGcxN0WLIEA2MPI9CNyX8Ynx1HrFk-h9OtSSirHlLXrr45AXg/exec">
+    <span class="t">Denúncia de Balcão</span>
+    <span class="d">Formulário público para registrar uma denúncia ambiental no balcão do grupamento. Gera o protocolo e o PDF da denúncia.</span>
+    <span class="vai">Nova denúncia →</span>
+  </a>
+
+  <a class="card responder" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec">
+    <span class="t">Responder MC</span>
+    <span class="d">Registrar o atendimento de um ponto de Monitoramento Contínuo já visitado.</span>
+    <span class="vai">Registrar atendimento →</span>
+  </a>
+
+  <a class="card sala" href="https://andersonarcari.github.io/sala-de-apoio-virtual/">
+    <span class="t">Sala de Apoio Virtual</span>
+    <span class="d">Denúncias DEN e DDU: retirar a demanda e registrar o atendimento.</span>
+    <span class="vai">Abrir a Sala de Apoio →</span>
+  </a>
+</main>
+
+<footer>
+  Mapa MC e Gestão abrem com o <b>código de acesso do grupamento</b>.<br>
+  Se um sistema mostrar erro ao abrir, feche as abas antigas dele e abra de novo por esta central.
+</footer>
+
+</body>
+</html>
