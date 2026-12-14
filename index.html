@@ -611,8 +611,11 @@
 
     <!-- ============ EFETIVO ============ -->
     <div class="aba ativa" id="aba-efetivo">
-      <div id="listaEfetivo"></div>
-      <button class="btn" id="btnNovoMilitar">Novo militar</button>
+      <label for="selMilitar">Militar</label>
+      <select id="selMilitar" style="width:100%;"></select>
+      <div id="resumoMilitar" style="margin:10px 0;"></div>
+      <button class="btn" id="btnEditarMilitar" disabled>Editar ficha</button>
+      <button class="btn sec" id="btnNovoMilitar">Novo militar</button>
       <div class="editor" id="editorMilitar" style="display:none">
         <h3 id="editorMilitarTitulo">Ficha do militar</h3>
         <div class="duas">

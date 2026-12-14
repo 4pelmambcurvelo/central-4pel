@@ -301,30 +301,69 @@
   });
 
   /* ---------------- efetivo ---------------- */
+  var efetivoDoGp = [];
+  var militarSelecionado = null;
+  function fmtDataBR_(iso) {
+    var p = String(iso || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || '');
+  }
+  function mostrarResumoMilitar(m) {
+    militarSelecionado = m || null;
+    document.getElementById('btnEditarMilitar').disabled = !m;
+    var box = document.getElementById('resumoMilitar');
+    if (!m) { box.innerHTML = ''; return; }
+    var ex = m.extras || {};
+    var fer = (ex.ferias || []).map(function (f) {
+      return fmtDataBR_(f.inicio) + ' a ' + fmtDataBR_(f.fim) +
+        (f.tipo === 'PREMIO' ? ' (prêmio)' : '');
+    });
+    var h = '<div class="item" style="cursor:default"><b>' + esc(m.pg) + ' ' +
+      esc(m.nome) + '</b>' + (m.ativo ? '' : ' (inativo)') +
+      '<br><span class="sub">Matrícula ' + esc(m.matricula) +
+      (m.telefone ? ' · ' + esc(m.telefone) : '') + ' · ' +
+      esc(m.regime || '') + '</span>' +
+      '<br><span><b>Férias:</b> ' +
+      (fer.length ? esc(fer.join('  ·  ')) : 'nenhum período lançado') + '</span>';
+    var prox = [];
+    (ex.tpb || []).forEach(function (e) {
+      if (e.data) prox.push('TPB ' + e.bienio + ' em ' + fmtDataBR_(e.data));
+    });
+    (ex.apcaf || []).forEach(function (e) {
+      if (e.data) prox.push('APCAF ' + e.ano + ' em ' + fmtDataBR_(e.data));
+    });
+    (ex.psopm || []).forEach(function (e) {
+      if (e.data) prox.push('PSOPM ' + e.ano + ' em ' + fmtDataBR_(e.data));
+    });
+    if (prox.length) h += '<br><span class="sub">' + esc(prox.join('  ·  ')) + '</span>';
+    box.innerHTML = h + '</div>';
+  }
   function carregarEfetivo(depois) {
     google.script.run
       .withSuccessHandler(function (lista) {
         efetivoCache = lista || [];
-        var div = document.getElementById('listaEfetivo');
-        div.innerHTML = '';
-        var doGp = efetivoCache.filter(function (m) { return m.gp === gp(); });
-        if (!doGp.length) div.innerHTML = '<p class="sub">Nenhum militar neste grupamento.</p>';
-        doGp.forEach(function (m) {
-          var b = document.createElement('button');
-          b.className = 'item compacto';
-          b.innerHTML = '<span><b>' + esc(m.pg) + ' ' + esc(m.nome) + '</b>' +
-            (m.ativo ? '' : ' (inativo)') + '</span>' +
-            '<span class="sub">Matrícula ' + esc(m.matricula) +
-            (m.telefone ? ' · ' + esc(m.telefone) : '') + '</span>';
-          b.addEventListener('click', function () { abrirMilitar(m); });
-          div.appendChild(b);
+        efetivoDoGp = efetivoCache.filter(function (m) { return m.gp === gp(); });
+        var sel = document.getElementById('selMilitar');
+        sel.innerHTML = '<option value="">Selecione o militar…</option>';
+        efetivoDoGp.forEach(function (m, i) {
+          var o = document.createElement('option');
+          o.value = i;
+          o.textContent = m.pg + ' ' + m.nome + (m.ativo ? '' : ' (inativo)');
+          sel.appendChild(o);
         });
+        mostrarResumoMilitar(null);
         montarEquipeCartao();
         if (depois) depois();
       })
       .withFailureHandler(function (e) { falhaAcesso(e); })
       .getEfetivo(TOKEN, '');
   }
+  document.getElementById('selMilitar').addEventListener('change', function () {
+    var i = this.value;
+    mostrarResumoMilitar(i === '' ? null : efetivoDoGp[Number(i)]);
+  });
+  document.getElementById('btnEditarMilitar').addEventListener('click', function () {
+    if (militarSelecionado) abrirMilitar(militarSelecionado);
+  });
   /* ----- ficha: listas dinâmicas (TPB/APCAF/PSOPM, credenciamentos, cursos, férias) ----- */
   var fichaListas = { credenciamentos: [], cursos: [] };
 
