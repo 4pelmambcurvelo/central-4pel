@@ -41,7 +41,6 @@
     var hoje = new Date();
     document.getElementById('mesHoras').value =
       hoje.getFullYear() + '-' + ('0' + (hoje.getMonth() + 1)).slice(-2);
-    document.getElementById('usoData').value = hoje.toISOString().slice(0, 10);
     document.getElementById('cData').value = hoje.toISOString().slice(0, 10);
     carregarHoras();
     carregarEfetivo(function () {});
@@ -197,15 +196,15 @@
   });
 
 
-  /* ---------------- viaturas ---------------- */
+  /* ---------------- viaturas (controle de revisão por km) ---------------- */
+  var vtrEditandoLinha = null;
+  function fmtKm(n) { return n ? Number(n).toLocaleString('pt-BR') : '—'; }
   function carregarViaturas() {
     google.script.run
       .withSuccessHandler(function (lista) {
         viaturasCache = lista || [];
         var div = document.getElementById('listaViaturas');
         div.innerHTML = '';
-        var sel = document.getElementById('usoViatura');
-        sel.innerHTML = '';
         var selC = document.getElementById('cViatura');
         selC.innerHTML = '';
         if (!viaturasCache.length) {
@@ -214,94 +213,80 @@
         viaturasCache.forEach(function (v) {
           var d = document.createElement('div');
           d.className = 'cartao-vtr';
-          d.innerHTML = '<b>' + esc(v.prefixo) + '</b> — ' + esc(v.modelo) +
+          var h = '<b>' + esc(v.prefixo) + '</b> — ' + esc(v.modelo) +
             (v.placa ? ' · ' + esc(v.placa) : '') +
-            '<br><span class="sub">Último odômetro: ' + (v.ultimoOdo || '—') +
-            ' · Km registrados: ' + (v.kmRegistrado || 0) + '</span>';
+            '<br><span class="sub">Odômetro atual: ' + fmtKm(v.odoAtual) + ' km' +
+            ' · Última revisão: ' + fmtKm(v.kmUltimaRev) + ' km' +
+            ' · Próxima revisão: ' + fmtKm(v.kmProximaRev) + ' km</span>';
+          if (v.kmProximaRev) {
+            var faltam = v.kmProximaRev - (v.odoAtual || 0);
+            if (faltam <= 0) {
+              h += '<br><span style="color:#b71c1c;font-weight:bold;">⚠ REVISÃO VENCIDA</span>';
+            } else if (faltam <= 1000) {
+              h += '<br><span style="color:#e65100;font-weight:bold;">Faltam ' + fmtKm(faltam) + ' km para a revisão</span>';
+            } else {
+              h += '<br><span class="sub">Faltam ' + fmtKm(faltam) + ' km para a revisão</span>';
+            }
+          } else {
+            h += '<br><span class="sub">Próxima revisão não informada</span>';
+          }
+          d.innerHTML = h;
+          var btn = document.createElement('button');
+          btn.className = 'btn sec';
+          btn.style.marginTop = '6px';
+          btn.textContent = 'Editar / atualizar km';
+          btn.addEventListener('click', function () { editarViatura(v); });
+          d.appendChild(document.createElement('br'));
+          d.appendChild(btn);
           div.appendChild(d);
-          [sel, selC].forEach(function (s) {
-            var op = document.createElement('option');
-            op.value = v.prefixo;
-            op.textContent = v.prefixo + ' — ' + v.modelo + (v.placa ? ' (' + v.placa + ')' : '');
-            s.appendChild(op);
-          });
+          var op = document.createElement('option');
+          op.value = v.prefixo;
+          op.textContent = v.prefixo + ' — ' + v.modelo + (v.placa ? ' (' + v.placa + ')' : '');
+          selC.appendChild(op);
         });
-        preencherMotoristas();
-        carregarUsos();
       })
       .withFailureHandler(function (e) { falhaAcesso(e); })
       .getViaturas(TOKEN, gp());
   }
-  function preencherMotoristas() {
-    var sel = document.getElementById('usoMotorista');
-    sel.innerHTML = '';
-    efetivoCache.filter(function (m) { return m.gp === gp() && m.ativo; })
-      .forEach(function (m) {
-        var op = document.createElement('option');
-        op.value = m.pg + ' ' + m.nome;
-        op.textContent = m.pg + ' ' + m.nome;
-        sel.appendChild(op);
-      });
+  function editarViatura(v) {
+    vtrEditandoLinha = v.linha;
+    document.getElementById('vtrTitulo').textContent = 'Editar viatura ' + v.prefixo;
+    document.getElementById('vtrPrefixo').value = v.prefixo || '';
+    document.getElementById('vtrPlaca').value = v.placa || '';
+    document.getElementById('vtrModelo').value = v.modelo || '';
+    document.getElementById('vtrOdoAtual').value = v.odoAtual || '';
+    document.getElementById('vtrKmUltRev').value = v.kmUltimaRev || '';
+    document.getElementById('vtrKmProxRev').value = v.kmProximaRev || '';
+    document.getElementById('btnVtr').textContent = 'Salvar alterações';
+    document.getElementById('btnVtrCancelar').style.display = '';
+    document.getElementById('msgVtr').textContent = '';
+    document.getElementById('vtrPrefixo').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-  document.getElementById('usoViatura').addEventListener('change', function () {
-    var v = viaturasCache.filter(function (x) { return x.prefixo === this.value; })[0];
-    if (v && v.ultimoOdo) document.getElementById('usoOdoIni').value = v.ultimoOdo;
-  });
-  function carregarUsos() {
-    google.script.run
-      .withSuccessHandler(function (usos) {
-        var div = document.getElementById('listaUsos');
-        div.innerHTML = '';
-        (usos || []).slice(0, 15).forEach(function (u) {
-          var d = document.createElement('div');
-          d.className = 'item';
-          d.style.cursor = 'default';
-          d.innerHTML = '<b>' + esc(u.prefixo) + '</b> · ' + esc(u.data) + ' · ' +
-            esc(u.motorista) + '<br><span class="sub">Odômetro ' + u.odoIni + ' → ' +
-            u.odoFim + ' (' + (u.odoFim - u.odoIni) + ' km) · ' + esc(u.finalidade) + '</span>';
-          div.appendChild(d);
-        });
-        if (!usos || !usos.length) div.innerHTML = '<p class="sub">Nenhum uso registrado.</p>';
-      })
-      .withFailureHandler(function (e) { falhaAcesso(e); })
-      .getUsosViatura(TOKEN, gp(), '');
+  function limparFormViatura() {
+    vtrEditandoLinha = null;
+    document.getElementById('vtrTitulo').textContent = 'Nova viatura';
+    ['vtrPrefixo', 'vtrPlaca', 'vtrModelo', 'vtrOdoAtual', 'vtrKmUltRev', 'vtrKmProxRev']
+      .forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('btnVtr').textContent = 'Adicionar viatura';
+    document.getElementById('btnVtrCancelar').style.display = 'none';
   }
-  document.getElementById('btnUso').addEventListener('click', function () {
-    var u = {
-      data: dataBR(document.getElementById('usoData').value),
-      prefixo: document.getElementById('usoViatura').value,
-      gp: gp(),
-      motorista: document.getElementById('usoMotorista').value,
-      odoIni: document.getElementById('usoOdoIni').value,
-      odoFim: document.getElementById('usoOdoFim').value,
-      finalidade: document.getElementById('usoFinalidade').value.trim(),
-      obs: ''
-    };
-    var erro = document.getElementById('erroUso');
-    var msg = document.getElementById('msgUso');
-    erro.textContent = ''; msg.textContent = '';
-    google.script.run
-      .withSuccessHandler(function (r) {
-        msg.textContent = 'Uso registrado: ' + r.km + ' km.';
-        carregarViaturas();
-      })
-      .withFailureHandler(function (e) {
-        if (falhaAcesso(e)) return;
-        erro.textContent = e.message;
-      })
-      .registrarUsoViatura(TOKEN, u);
-  });
+  document.getElementById('btnVtrCancelar').addEventListener('click', limparFormViatura);
   document.getElementById('btnVtr').addEventListener('click', function () {
     var v = {
+      linha: vtrEditandoLinha || undefined,
       prefixo: document.getElementById('vtrPrefixo').value.trim(),
       placa: document.getElementById('vtrPlaca').value.trim(),
       modelo: document.getElementById('vtrModelo').value.trim(),
+      odoAtual: document.getElementById('vtrOdoAtual').value,
+      kmUltimaRev: document.getElementById('vtrKmUltRev').value,
+      kmProximaRev: document.getElementById('vtrKmProxRev').value,
       gp: gp(), ativa: true
     };
     if (!v.prefixo) { document.getElementById('msgVtr').textContent = 'Informe o prefixo.'; return; }
     google.script.run
       .withSuccessHandler(function () {
-        document.getElementById('msgVtr').textContent = 'Viatura adicionada.';
+        document.getElementById('msgVtr').textContent = 'Viatura salva.';
+        limparFormViatura();
         carregarViaturas();
       })
       .withFailureHandler(function (e) { falhaAcesso(e); })
@@ -327,7 +312,6 @@
           b.addEventListener('click', function () { abrirMilitar(m); });
           div.appendChild(b);
         });
-        preencherMotoristas();
         montarEquipeCartao();
         if (depois) depois();
       })

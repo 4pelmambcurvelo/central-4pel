@@ -194,6 +194,8 @@
     var h = new Date();
     agMesVisivel = new Date(h.getFullYear(), h.getMonth(), 1);
     agDiaSelecionado = agHojeIso();
+    var campoData = document.getElementById('agData');
+    if (campoData) campoData.value = agDiaSelecionado;
     desenharAgenda();
   });
 

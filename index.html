@@ -591,32 +591,19 @@
     <div class="aba" id="aba-viaturas">
       <div id="listaViaturas"></div>
       <div class="editor">
-        <h3>Registrar uso</h3>
-        <div class="duas">
-          <div><label for="usoViatura">Viatura</label><select id="usoViatura" style="width:100%;"></select></div>
-          <div><label for="usoMotorista">Motorista</label><select id="usoMotorista" style="width:100%;"></select></div>
-        </div>
-        <div class="tres">
-          <div><label for="usoData">Data</label><input type="date" id="usoData"></div>
-          <div><label for="usoOdoIni">Odômetro inicial</label><input type="number" id="usoOdoIni"></div>
-          <div><label for="usoOdoFim">Odômetro final</label><input type="number" id="usoOdoFim"></div>
-        </div>
-        <label for="usoFinalidade">Finalidade</label>
-        <input type="text" id="usoFinalidade" style="width:100%;">
-        <button class="btn" id="btnUso">Registrar uso</button>
-        <div class="msg" id="msgUso"></div>
-        <div class="erro" id="erroUso"></div>
-      </div>
-      <h3 style="color:#1b3a1b;">Usos recentes</h3>
-      <div id="listaUsos"></div>
-      <div class="editor">
-        <h3>Nova viatura</h3>
+        <h3 id="vtrTitulo">Nova viatura</h3>
         <div class="tres">
           <div><label for="vtrPrefixo">Prefixo</label><input type="text" id="vtrPrefixo"></div>
           <div><label for="vtrPlaca">Placa</label><input type="text" id="vtrPlaca"></div>
           <div><label for="vtrModelo">Modelo</label><input type="text" id="vtrModelo"></div>
         </div>
+        <div class="tres">
+          <div><label for="vtrOdoAtual">Odômetro atual (km)</label><input type="number" id="vtrOdoAtual"></div>
+          <div><label for="vtrKmUltRev">Última revisão (km)</label><input type="number" id="vtrKmUltRev"></div>
+          <div><label for="vtrKmProxRev">Próxima revisão (km)</label><input type="number" id="vtrKmProxRev"></div>
+        </div>
         <button class="btn" id="btnVtr">Adicionar viatura</button>
+        <button class="btn sec" id="btnVtrCancelar" style="display:none">Cancelar edição</button>
         <div class="msg" id="msgVtr"></div>
       </div>
     </div>
