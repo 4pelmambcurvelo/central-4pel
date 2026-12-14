@@ -3,89 +3,660 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Central de Sistemas — 4 PEL MAMB</title>
+<title>Sistemas — 4 PEL MAMB</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    font-family: Arial, Helvetica, sans-serif; background: #eef3ee; color: #222;
-    min-height: 100vh; display: flex; flex-direction: column;
+  html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; background: #f2f4f2; color: #222; }
+  #p4-topo { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #1b5e20; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; z-index: 1500; }
+  #p4-topo .titulo { font-weight: bold; font-size: 16px; }
+  #p4-topo .sub { font-size: 11px; opacity: .85; font-weight: normal; }
+  #btnSair { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  #p4-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: #fff; border-top: 1px solid #cfd8cf; display: flex; z-index: 1500; }
+  #p4-nav button { flex: 1; background: none; border: none; font-size: 12px; color: #555; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  #p4-nav button .ico { font-size: 20px; }
+  #p4-nav button.ativa { color: #1b5e20; font-weight: bold; }
+  .p4-pagina { display: none; position: fixed; top: 48px; bottom: 56px; left: 0; right: 0; overflow-y: auto; }
+  .p4-pagina.ativa { display: block; }
+  #pg-demandas { overflow: hidden; }
+  #pg-gestao #app { display: block; }
+  #p4-login { position: fixed; inset: 0; background: #e8f0e8; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #p4-login .caixa-login { background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 24px 20px; max-width: 360px; width: 100%; text-align: center; }
+  #p4-login h1 { font-size: 19px; margin: 0 0 4px; color: #1b5e20; }
+  #p4-login .subt { color: #666; font-size: 13px; margin-bottom: 16px; }
+  #p4-login input { width: 100%; padding: 11px; font-size: 16px; text-align: center; border: 1px solid #bbb; border-radius: 8px; margin-bottom: 10px; }
+  #p4-login button { width: 100%; padding: 11px; font-size: 16px; background: #2e7d32; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  #p4-login #p4LoginErro { color: #b71c1c; font-size: 13px; min-height: 18px; margin-top: 8px; }
+  #pg-inicio .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; max-width: 760px; margin: 0 auto; }
+  @media (max-width: 560px) { #pg-inicio .grade { grid-template-columns: 1fr; } }
+  #pg-inicio .cartao-atalho { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 16px; cursor: pointer; border-left: 5px solid #2e7d32; }
+  #pg-inicio .cartao-atalho h3 { margin: 0 0 6px; font-size: 16px; color: #1b5e20; }
+  #pg-inicio .cartao-atalho p { margin: 0; font-size: 13px; color: #555; line-height: 1.5; }
+  #pg-inicio .cartao-atalho .num { font-size: 22px; font-weight: bold; color: #1b5e20; }
+  #pg-inicio .boas { padding: 16px 14px 0; max-width: 760px; margin: 0 auto; color: #444; font-size: 14px; }
+  #pg-inicio a.cartao-atalho { text-decoration: none; display: block; }
+#pg-demandas,
+#pg-demandas { margin: 0; padding: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; }#pg-demandas #mapa { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }#pg-demandas /* ---------- menu lateral ---------- */
+  #menu {
+    position: absolute; top: 0; left: 0; bottom: 0; width: 292px; max-width: 86vw;
+    background: #fff; z-index: 1002; box-shadow: 2px 0 14px rgba(0,0,0,.3);
+    transform: translateX(0); transition: transform .25s ease;
+    display: flex; flex-direction: column; overflow-y: auto;
+  }#pg-demandas #menu.fechado { transform: translateX(-105%); }#pg-demandas #menu .cab {
+    background: #1b3a1b; color: #fff; padding: 12px 14px;
+    display: flex; align-items: flex-start; gap: 8px;
+  }#pg-demandas #menu .cab h1 { font-size: 16px; margin: 0; line-height: 1.25; }#pg-demandas #menu .cab .sub { font-size: 12px; color: #c8e6c9; margin-top: 2px; }#pg-demandas #btnFecharMenu {
+    margin-left: auto; background: transparent; border: 0; color: #fff;
+    font-size: 20px; cursor: pointer; line-height: 1; padding: 0 2px;
+  }#pg-demandas #menu .secao { padding: 12px 14px 4px; }#pg-demandas #menu .secao h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+    color: #555; margin: 0 0 8px;
+  }#pg-demandas .gp-item {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; box-sizing: border-box; text-align: left;
+    background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px;
+    padding: 9px 10px; margin-bottom: 6px; font-size: 14px; cursor: pointer;
+  }#pg-demandas .gp-item:hover { background: #e8f5e9; }#pg-demandas .gp-item.ativo { background: #1b3a1b; color: #fff; border-color: #1b3a1b; }#pg-demandas .gp-item .qtd { font-size: 12px; color: #777; }#pg-demandas .gp-item.ativo .qtd { color: #c8e6c9; }#pg-demandas .sit-item { display: block; font-size: 14px; padding: 4px 0; cursor: pointer; }#pg-demandas #busca {
+    width: 100%; box-sizing: border-box; font-size: 14px; padding: 8px;
+    border: 1px solid #999; border-radius: 5px; margin-bottom: 6px;
+  }#pg-demandas #btnBuscar {
+    width: 100%; font-size: 14px; padding: 9px; border: 0; border-radius: 5px;
+    background: #f9a825; color: #000; cursor: pointer; font-weight: bold;
+  }#pg-demandas #linkResposta,
+#pg-demandas #linkSala,
+#pg-demandas #linkBalcao {
+    display: block; text-align: center; font-size: 14px; font-weight: bold;
+    padding: 10px; border-radius: 6px; background: #f9a825; color: #000;
+    text-decoration: none;
+  }#pg-demandas #linkResposta:hover,
+#pg-demandas #linkSala:hover,
+#pg-demandas #linkBalcao:hover { background: #e65100; color: #fff; }#pg-demandas .menu-toggle {
+    width: 100%; text-align: left; font-size: 12px; font-weight: bold;
+    text-transform: uppercase; letter-spacing: .5px; color: #1b3a1b;
+    background: #eef3ee; border: 1px solid #c8d8c8; border-radius: 6px;
+    padding: 8px 10px; cursor: pointer; margin-bottom: 8px;
+  }#pg-demandas .menu-toggle .seta { float: right; }#pg-demandas .demanda-tipo {
+    border: 1px solid #ddd; border-radius: 6px; padding: 7px 9px;
+    margin-bottom: 7px; background: #fafafa;
+  }#pg-demandas .demanda-tipo .sit-item { padding: 0; }#pg-demandas .mini-link {
+    display: inline-block; margin-top: 5px; font-size: 12.5px;
+    font-weight: bold; color: #e65100; text-decoration: none;
+  }#pg-demandas .demanda-link { display: block; font-size: 14px; color: #222; text-decoration: none; padding: 2px 0; }#pg-demandas .demanda-link .vai { color: #0d47a1; font-size: 12.5px; font-weight: bold; }#pg-demandas #listaBalcao .nada { color: #777; font-size: 13px; }#pg-demandas /* ---------- painel MP/PJ ---------- */
+  #painelMpPj {
+    position: fixed; inset: 0; background: #eef3ee; z-index: 1500;
+    display: none; overflow-y: auto; padding: 14px; box-sizing: border-box;
+  }#pg-demandas #painelMpPj .folha {
+    background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    max-width: 780px; margin: 0 auto; padding: 18px; box-sizing: border-box; color: #222;
+  }#pg-demandas #painelMpPj h1 { font-size: 17px; margin: 0 0 2px; color: #1b3a1b; }#pg-demandas #painelMpPj .subt { color: #666; font-size: 13px; margin-bottom: 10px; }#pg-demandas #painelMpPj label { display: block; font-size: 13px; font-weight: bold; margin: 9px 0 3px; }#pg-demandas #painelMpPj input[type="text"],
+#pg-demandas #painelMpPj input[type="date"],
+#pg-demandas #painelMpPj select,
+#pg-demandas #painelMpPj textarea {
+    width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px;
+    border: 1px solid #999; border-radius: 5px;
+  }#pg-demandas #painelMpPj textarea { min-height: 70px; }#pg-demandas #painelMpPj .btn {
+    font-size: 14px; font-weight: bold; padding: 9px 14px; border: 0; border-radius: 6px;
+    background: #1b3a1b; color: #fff; cursor: pointer; margin-top: 10px;
+  }#pg-demandas #painelMpPj .btn.sec { background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; }#pg-demandas #painelMpPj .oficio-item {
+    display: block; width: 100%; text-align: left; font-size: 13.5px; padding: 8px 10px;
+    margin-bottom: 6px; border: 1px solid #bbb; border-radius: 6px; background: #f7f7f7;
+    cursor: pointer; box-sizing: border-box;
+  }#pg-demandas #painelMpPj .oficio-item .sub2 { color: #555; font-size: 12.5px; }#pg-demandas #painelMpPj .msg { font-size: 13px; color: #1b3a1b; min-height: 16px; margin-top: 8px; }#pg-demandas #painelMpPj .erro { color: #b71c1c; font-size: 14px; min-height: 18px; margin-top: 8px; }#pg-demandas #painelMpPj .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }#pg-demandas #painelMpPj .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) {#pg-demandas #painelMpPj .duas,
+#pg-demandas #painelMpPj .tres { grid-template-columns: 1fr; } }#pg-demandas #editorOficioMapa { border: 1px solid #1b3a1b; border-radius: 8px; padding: 12px; margin-top: 12px; background: #f4f8f4; }#pg-demandas #editorOficioMapa h3 { margin: 0 0 6px; font-size: 15px; color: #1b3a1b; }#pg-demandas .balcao-item {
+    display: block; width: 100%; text-align: left; font-size: 13px; padding: 7px 8px;
+    margin-bottom: 6px; border: 1px solid #bbb; border-radius: 6px; background: #f5f5f5;
+    cursor: pointer; box-sizing: border-box;
+  }#pg-demandas .balcao-item b { color: #4a148c; }#pg-demandas .balcao-item .st { color: #555; }#pg-demandas #contador { font-size: 13px; font-weight: bold; padding: 10px 14px 2px; }#pg-demandas #contador .pend { color: #d32f2f; }#pg-demandas #contador .atend { color: #2e7d32; }#pg-demandas #contador .nada { color: #777; font-weight: normal; }#pg-demandas #menu .rodape { margin-top: auto; padding: 10px 14px; font-size: 12px; color: #888; }#pg-demandas #blocoCodigo { font-size: 13px; margin-top: 12px; border-top: 1px solid #ddd; padding-top: 10px; }#pg-demandas #blocoCodigo .atual { font-weight: bold; font-size: 15px; letter-spacing: .5px; }#pg-demandas #blocoCodigo .avisoCodigo { color: #666; font-size: 12px; margin-top: 6px; line-height: 1.4; }#pg-demandas /* botão flutuante de abrir o menu */
+  #btnMenu {
+    position: absolute; top: 10px; left: 10px; z-index: 1001;
+    background: #1b3a1b; color: #fff; border: 0; border-radius: 6px;
+    font-size: 15px; font-weight: bold; padding: 9px 14px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35); display: none;
+  }#pg-demandas #carregando {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,.75); color: #fff; padding: 8px 16px; border-radius: 6px;
+    font-size: 14px; z-index: 1000; display: none;
+  }#pg-demandas #aviso {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: #b71c1c; color: #fff; padding: 8px 16px; border-radius: 6px;
+    font-size: 14px; z-index: 1000; display: none;
+  }#pg-demandas #dica {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(255,255,255,.94); border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.25); padding: 18px 22px;
+    font-size: 15px; color: #333; z-index: 999; text-align: center; max-width: 82vw;
+  }#pg-demandas /* Rótulos (GEOCOD) dos pontos: só aparecem com zoom >= 12 (classe no #mapa) */
+  .leaflet-tooltip.rotulo-mc {
+    background: transparent; border: 0; box-shadow: none;
+    font-size: 10px; font-weight: bold; color: #111;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+    padding: 0;
+  }#pg-demandas .leaflet-tooltip.rotulo-mc::before { display: none; }#pg-demandas #mapa.sem-rotulos .leaflet-tooltip.rotulo-mc { display: none; }#pg-demandas .popup-mc { min-width: 210px; }#pg-demandas .popup-mc b.geocod { font-size: 15px; }#pg-demandas .popup-mc table { border-collapse: collapse; font-size: 13px; }#pg-demandas .popup-mc td { padding: 1px 6px 1px 0; vertical-align: top; }#pg-demandas .popup-mc td.rot { color: #555; white-space: nowrap; }#pg-demandas .situacao-pend { color: #d32f2f; font-weight: bold; }#pg-demandas .situacao-atend { color: #2e7d32; font-weight: bold; }#pg-demandas .popup-mc .docs { margin-top: 7px; border-top: 1px solid #ddd; padding-top: 6px; font-size: 13px; }#pg-demandas .popup-mc .docs a { color: #0d47a1; }#pg-demandas .popup-mc .docs .carregando-docs { color: #777; }#pg-demandas /* Nome do município escrito sobre o mapa */
+  .rotulo-municipio {
+    background: transparent; border: 0; box-shadow: none; white-space: nowrap;
+    font-size: 12px; font-weight: bold; color: #0d47a1; text-align: center;
+    text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 4px #fff, 0 0 4px #fff;
+    transform: translate(-50%, -50%);
   }
-  header {
-    background: #1b3a1b; color: #fff; padding: 22px 18px 18px; text-align: center;
-  }
-  header h1 { font-size: 21px; margin: 0 0 4px; line-height: 1.3; }
-  header .sub { font-size: 13.5px; color: #c8e6c9; line-height: 1.45; }
-  main {
-    width: 100%; max-width: 560px; margin: 0 auto; padding: 16px 14px 8px;
-    flex: 1;
-  }
-  .intro { font-size: 14px; color: #444; text-align: center; margin: 2px 0 14px; line-height: 1.5; }
-  a.card {
-    display: block; background: #fff; border-radius: 10px; text-decoration: none;
-    color: #222; padding: 15px 16px; margin-bottom: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,.12); border-left: 6px solid #1b3a1b;
-  }
-  a.card:active { background: #e8f5e9; }
-  a.card .t { font-size: 17px; font-weight: bold; color: #1b3a1b; }
-  a.card .d { font-size: 13.5px; color: #555; margin-top: 3px; line-height: 1.45; }
-  a.card .vai { font-size: 12.5px; font-weight: bold; color: #e65100; margin-top: 6px; display: block; }
-  a.card.mapa { border-left-color: #2e7d32; }
-  a.card.gestao { border-left-color: #0d47a1; }
-  a.card.balcao { border-left-color: #6a1b9a; }
-  a.card.responder { border-left-color: #f9a825; }
-  a.card.sala { border-left-color: #00838f; }
-  footer {
-    text-align: center; font-size: 12.5px; color: #777; padding: 10px 18px 22px;
-    line-height: 1.55; max-width: 560px; margin: 0 auto;
-  }
+
+#pg-gestao,
+#pg-gestao { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; background: #eef3ee; color: #222; }#pg-gestao .topo { background: #1b3a1b; color: #fff; padding: 10px 14px; }#pg-gestao .topo h1 { font-size: 16px; margin: 0 0 8px; }#pg-gestao .topo select { font-size: 15px; padding: 6px; border-radius: 5px; border: 0; }#pg-gestao .abas { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }#pg-gestao .abas button {
+    font-size: 14px; font-weight: bold; padding: 9px 12px; border: 1px solid #1b3a1b;
+    border-radius: 6px 6px 0 0; background: #dfe8df; color: #1b3a1b; cursor: pointer;
+  }#pg-gestao .abas button.ativa { background: #fff; border-bottom-color: #fff; }#pg-gestao .painel { background: #fff; margin: 0 14px 14px; border: 1px solid #1b3a1b; border-radius: 0 8px 8px 8px; padding: 14px; }#pg-gestao .aba { display: none; }#pg-gestao .aba.ativa { display: block; }#pg-gestao label { display: block; font-size: 13px; font-weight: bold; margin: 10px 0 3px; }#pg-gestao input[type="text"],
+#pg-gestao input[type="tel"],
+#pg-gestao input[type="number"],
+#pg-gestao input[type="date"],
+#pg-gestao input[type="month"],
+#pg-gestao input[type="time"],
+#pg-gestao select,
+#pg-gestao textarea {
+    font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; box-sizing: border-box;
+  }#pg-gestao textarea { width: 100%; min-height: 110px; }#pg-gestao .btn {
+    font-size: 14px; font-weight: bold; padding: 9px 14px; border: 0; border-radius: 6px;
+    background: #1b3a1b; color: #fff; cursor: pointer; margin-top: 10px;
+  }#pg-gestao .btn.sec { background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; }#pg-gestao .btn.perigo { background: #b71c1c; }#pg-gestao .msg { font-size: 13px; color: #1b3a1b; min-height: 16px; margin-top: 8px; }#pg-gestao .erro { color: #b71c1c; font-size: 14px; min-height: 18px; margin-top: 8px; }#pg-gestao /* grade de horas */
+  .grade-wrap { overflow-x: auto; margin-top: 10px; }#pg-gestao table.grade { border-collapse: collapse; font-size: 12px; }#pg-gestao table.grade th,
+#pg-gestao table.grade td { border: 1px solid #bbb; padding: 3px 4px; text-align: center; white-space: nowrap; }#pg-gestao table.grade th { background: #dfe8df; }#pg-gestao table.grade td.nome,
+#pg-gestao table.grade th.nome { text-align: left; position: sticky; left: 0; background: #fff; font-size: 12px; }#pg-gestao table.grade td.dia { cursor: pointer; min-width: 26px; }#pg-gestao table.grade td.dia:hover { background: #fff9c4; }#pg-gestao table.grade td.codigo { background: #e3f2fd; color: #0d47a1; font-weight: bold; }#pg-gestao table.grade td.extra { background: #fff3e0; }#pg-gestao .resumo { font-weight: bold; }#pg-gestao .passou { color: #2e7d32; }#pg-gestao .faltou { color: #b71c1c; }#pg-gestao .ok { color: #555; }#pg-gestao /* listas */
+  .item {
+    display: block; width: 100%; text-align: left; font-size: 14px; padding: 9px 10px; margin-bottom: 6px;
+    border: 1px solid #bbb; border-radius: 6px; background: #f7f7f7; cursor: pointer; box-sizing: border-box;
+  }#pg-gestao .item .sub { color: #555; font-size: 13px; }#pg-gestao .cartao-vtr { border: 1px solid #bbb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #f7f7f7; }#pg-gestao .cartao-vtr b { color: #1b3a1b; }#pg-gestao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }#pg-gestao .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) {#pg-gestao .duas,
+#pg-gestao .tres { grid-template-columns: 1fr; } }#pg-gestao .editor { border: 1px solid #1b3a1b; border-radius: 8px; padding: 12px; margin-top: 12px; background: #f4f8f4; }#pg-gestao .editor h3 { margin: 0 0 6px; font-size: 15px; color: #1b3a1b; }#pg-gestao .demanda { border: 1px solid #bbb; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; background: #fff; }#pg-gestao .demanda input[type="number"] { width: 70px; }#pg-gestao .demanda input[type="text"] { width: 90px; }#pg-gestao .item.compacto {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 6px 10px; font-size: 13.5px; margin-bottom: 4px;
+  }#pg-gestao .item.compacto .sub { white-space: nowrap; }
+
+#pg-balcao,
+#pg-balcao { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; background: #eef3ee; color: #222; }#pg-balcao .caixa { max-width: 560px; margin: 0 auto; padding: 16px; box-sizing: border-box; }#pg-balcao .cartao { background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.15); padding: 20px; }#pg-balcao .brasoes { display: flex; justify-content: center; align-items: center; gap: 28px; margin-bottom: 8px; }#pg-balcao .brasoes img { height: 84px; width: auto; }#pg-balcao h1 { font-size: 17px; text-align: center; margin: 4px 0 0; }#pg-balcao h2 { font-size: 14px; text-align: center; margin: 2px 0 0; font-weight: normal; color: #444; }#pg-balcao .subt { text-align: center; color: #666; font-size: 13px; margin: 8px 0 16px; }#pg-balcao label { display: block; font-size: 13px; font-weight: bold; margin: 14px 0 4px; }#pg-balcao label .opc { font-weight: normal; color: #777; }#pg-balcao input[type="text"],
+#pg-balcao input[type="tel"],
+#pg-balcao select,
+#pg-balcao textarea {
+    width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px;
+    border: 1px solid #999; border-radius: 6px; background: #fff;
+  }#pg-balcao textarea { min-height: 96px; resize: vertical; }#pg-balcao .dica-gp { font-size: 13px; color: #1b3a1b; margin-top: 4px; min-height: 16px; }#pg-balcao #blocoMapa { display: none; }#pg-balcao #mapaBalcao { height: 300px; border: 1px solid #999; border-radius: 6px; margin-top: 4px; z-index: 0; }#pg-balcao .coords { font-size: 13px; color: #1b3a1b; margin-top: 4px; min-height: 16px; }#pg-balcao #btnLocalizacao {
+    width: 100%; margin-top: 6px; font-size: 14px; font-weight: bold; padding: 9px;
+    border: 1px solid #1b3a1b; border-radius: 6px; background: #fff; color: #1b3a1b; cursor: pointer;
+  }#pg-balcao #btnEnviar {
+    width: 100%; margin-top: 20px; font-size: 16px; font-weight: bold; padding: 12px;
+    border: 0; border-radius: 6px; background: #1b3a1b; color: #fff; cursor: pointer;
+  }#pg-balcao #btnEnviar:disabled { background: #888; }#pg-balcao #erro { color: #b71c1c; font-size: 14px; margin-top: 10px; min-height: 18px; text-align: center; }#pg-balcao .isca { position: absolute; left: -9999px; top: -9999px; height: 1px; width: 1px; opacity: 0; }#pg-balcao /* comprovante */
+  #comprovante { display: none; text-align: center; }#pg-balcao #comprovante .ok { font-size: 15px; color: #2e7d32; font-weight: bold; }#pg-balcao #protocolo { font-size: 26px; font-weight: bold; letter-spacing: .5px; margin: 10px 0 2px; color: #1b3a1b; }#pg-balcao #gpDestino { font-size: 14px; color: #444; margin-bottom: 14px; }#pg-balcao #linkPdf {
+    display: block; font-size: 15px; font-weight: bold; padding: 11px; border-radius: 6px;
+    background: #f9a825; color: #000; text-decoration: none; margin-bottom: 10px;
+  }#pg-balcao #btnOutra {
+    width: 100%; font-size: 14px; padding: 10px; border: 1px solid #1b3a1b; border-radius: 6px;
+    background: #fff; color: #1b3a1b; cursor: pointer; font-weight: bold;
+  }#pg-balcao .rodape { text-align: center; color: #888; font-size: 12px; margin-top: 14px; line-height: 1.5; }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>Central de Sistemas — 4 PEL MAMB</h1>
-  <div class="sub">2ª Companhia de Polícia Militar de Meio Ambiente<br>Grupamentos de Curvelo, Buenópolis, Três Marias, São Romão e Pirapora</div>
-</header>
+<div id="p4-login" style="display:none">
+  <div class="caixa-login">
+    <h1>Sistemas — 4 PEL MAMB</h1>
+    <div class="subt">2ª Cia PM MAMB · acesso restrito</div>
+    <p style="font-size:14px;color:#444">Digite o <b>código de acesso</b> do grupamento:</p>
+    <input type="text" id="p4Codigo" placeholder="código de acesso" autocomplete="off">
+    <button id="btnP4Entrar">Entrar</button>
+    <div id="p4LoginErro"></div>
+  </div>
+</div>
 
-<main>
-  <p class="intro">Guarde <b>só este endereço</b>. Todos os sistemas do pelotão abrem daqui:</p>
+<div id="p4-topo" style="display:none">
+  <div><span class="titulo">Sistemas 4 PEL</span> <span class="sub">2ª Cia PM MAMB</span></div>
+  <button id="btnSair">Sair</button>
+</div>
 
-  <a class="card mapa" href="https://script.google.com/macros/s/AKfycbxVBv_xQAmjty7MmPN9YcKCPevLsMDhK2ISrOl_0DnyYsC_fB4r5iMVr7qJBxIOqHnh/exec">
-    <span class="t">Mapa MC — 4 PEL</span>
-    <span class="d">Mapa dos pontos de Monitoramento Contínuo, denúncias de balcão e ofícios do MP/PJ, por grupamento.</span>
-    <span class="vai">Abrir o Mapa MC →</span>
+<section id="pg-inicio" class="p4-pagina">
+<div class="boas">Escolha uma área. As demandas (MC, balcão e MP/PJ) ficam juntas, com o mapa; o resto abre em painéis, sem mapa.</div>
+<div class="grade">
+  <div class="cartao-atalho" data-ir="demandas">
+    <h3>🗺 Demandas</h3>
+    <p><span class="num" id="cntMcPend">–</span> MC pendentes · <span id="cntMcAtend">–</span> atendidos<br>
+    <span class="num" id="cntBalcao">–</span> denúncias de balcão recebidas<br>
+    <span class="num" id="cntOficios">–</span> ofícios MP/PJ a atender</p>
+  </div>
+  <div class="cartao-atalho" data-ir="gestao">
+    <h3>📋 Gestão</h3>
+    <p>Efetivo, viaturas, carga horária e cartão programa dos grupamentos.</p>
+  </div>
+  <div class="cartao-atalho" data-ir="balcao">
+    <h3>✍ Nova denúncia de balcão</h3>
+    <p>Registra a denúncia e gera o PDF com o protocolo do grupamento.</p>
+  </div>
+  <a class="cartao-atalho" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec" target="_blank" rel="noopener">
+    <h3>✅ Responder MC</h3>
+    <p>Abre o sistema de resposta do monitoramento contínuo.</p>
   </a>
-
-  <a class="card gestao" href="https://script.google.com/macros/s/AKfycbxpRvYrOoBQbmm_E7OMVW2IJpFi6r-6rz3ydvSpwqshISZ8rGuyh1Pa9tbu8AvovV_10w/exec">
-    <span class="t">Gestão 4 PEL</span>
-    <span class="d">Efetivo, viaturas e odômetro, carga horária e cartão programa. Uso interno do pelotão.</span>
-    <span class="vai">Abrir a Gestão →</span>
+  <a class="cartao-atalho" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener">
+    <h3>🏛 Sala de Apoio Virtual</h3>
+    <p>Denúncias DEN e DDU (SEMAD).</p>
   </a>
+</div>
+</section>
 
-  <a class="card balcao" href="https://script.google.com/macros/s/AKfycbxHz6mctOWxP7YpC4YxYZGcxN0WLIEA2MPI9CNyX8Ynx1HrFk-h9OtSSirHlLXrr45AXg/exec">
-    <span class="t">Denúncia de Balcão</span>
-    <span class="d">Formulário público para registrar uma denúncia ambiental no balcão do grupamento. Gera o protocolo e o PDF da denúncia.</span>
-    <span class="vai">Nova denúncia →</span>
-  </a>
+<section id="pg-demandas" class="p4-pagina">
 
-  <a class="card responder" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec">
-    <span class="t">Responder MC</span>
-    <span class="d">Registrar o atendimento de um ponto de Monitoramento Contínuo já visitado.</span>
-    <span class="vai">Registrar atendimento →</span>
-  </a>
 
-  <a class="card sala" href="https://andersonarcari.github.io/sala-de-apoio-virtual/">
-    <span class="t">Sala de Apoio Virtual</span>
-    <span class="d">Denúncias DEN e DDU: retirar a demanda e registrar o atendimento.</span>
-    <span class="vai">Abrir a Sala de Apoio →</span>
-  </a>
-</main>
 
-<footer>
-  Mapa MC e Gestão abrem com o <b>código de acesso do grupamento</b>.<br>
-  Se um sistema mostrar erro ao abrir, feche as abas antigas dele e abra de novo por esta central.
-</footer>
+<div id="menu">
+  <div class="cab">
+    <div>
+      <h1>Mapa MC — 4 PEL MAMB</h1>
+      <div class="sub">Monitoramento Contínuo</div>
+    </div>
+    <button id="btnFecharMenu" title="Fechar menu">×</button>
+  </div>
 
+  <div class="secao">
+    <h2>Grupamento</h2>
+    <div id="listaGrupamentos"></div>
+  </div>
+
+  <div class="secao">
+    <button class="menu-toggle" id="btnDemandas">Demandas <span class="seta">▾</span></button>
+    <div id="corpoDemandas">
+      <div class="demanda-tipo">
+        <label class="sit-item"><input type="checkbox" id="chkPontos" checked> <b>MC</b> — Monitoramento Contínuo</label>
+        <a class="mini-link" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec" target="_blank" rel="noopener">Registrar atendimento — Responder MC</a>
+      </div>
+      <div class="demanda-tipo">
+        <label class="sit-item"><input type="checkbox" id="chkBalcao" checked> <b>GP</b> — Denúncias de balcão</label>
+        <a class="mini-link" href="#" data-ir="balcao">Nova denúncia de balcão</a>
+        <div id="listaBalcao" style="margin-top:6px;"><span class="nada">Carregando...</span></div>
+      </div>
+      <div class="demanda-tipo">
+        <a class="demanda-link" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener"><b>DEN</b> — Denúncias <span class="vai">abrir na Sala de Apoio →</span></a>
+      </div>
+      <div class="demanda-tipo">
+        <a class="demanda-link" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener"><b>DDU</b> — Denúncias <span class="vai">abrir na Sala de Apoio →</span></a>
+      </div>
+      <div class="demanda-tipo">
+        <a class="demanda-link" href="#" id="linkMpPj"><b>MP/PJ</b> — Ofícios do MP e do Judiciário <span class="vai">abrir painel →</span></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="secao">
+    <button class="menu-toggle" id="btnFiltros">Filtros <span class="seta">▸</span></button>
+    <div id="corpoFiltros" style="display:none">
+      <h2>Ano</h2>
+      <div id="listaAnos"></div>
+      <h2 style="margin-top:10px;">Situação</h2>
+      <label class="sit-item"><input type="radio" name="sit" value="" checked> Todos</label>
+      <label class="sit-item"><input type="radio" name="sit" value="pendentes"> Pendentes</label>
+      <label class="sit-item"><input type="radio" name="sit" value="atendidos"> Atendidos</label>
+      <h2 style="margin-top:10px;">Mapa de fundo</h2>
+      <label class="sit-item"><input type="radio" name="fundo" value="mapa" checked> Mapa (ruas)</label>
+      <label class="sit-item"><input type="radio" name="fundo" value="satelite"> Satélite</label>
+      <label class="sit-item"><input type="radio" name="fundo" value="relevo"> Relevo</label>
+      <h2 style="margin-top:10px;">Camadas</h2>
+      <label class="sit-item"><input type="checkbox" id="chkLimites" checked> Limites dos municípios</label>
+      <label class="sit-item"><input type="checkbox" id="chkNomes" checked> Nomes dos municípios</label>
+    </div>
+  </div>
+
+  <div class="secao">
+    <h2>Buscar por GEOCOD_IEF</h2>
+    <input type="text" id="busca" placeholder="Ex.: 245100126">
+    <button id="btnBuscar">Buscar</button>
+  </div>
+
+  <div id="contador"><span class="nada">Nenhum grupamento selecionado.</span></div>
+
+
+
+  <div class="rodape" id="rodape">Carregando dados da planilha...</div>
+</div>
+
+<button id="btnMenu">☰ Menu</button>
+
+<div id="painelMpPj">
+  <div class="folha">
+    <h1>MP/PJ — Ofícios</h1>
+    <div class="subt">Ofícios do Ministério Público e do Poder Judiciário · Grupamento: <b id="mpGpNome">Todos</b></div>
+    <label for="mpFiltroStatus">Status</label>
+    <select id="mpFiltroStatus">
+      <option value="">Todos</option>
+      <option>A atender</option>
+      <option>Em andamento</option>
+      <option>Concluído</option>
+    </select>
+    <div id="listaOficiosMapa" style="margin-top:10px;"></div>
+    <button class="btn" id="btnImportarOficios">Importar do e-mail agora</button>
+    <div class="msg" id="msgImportar"></div>
+    <button class="btn" id="btnNovoOficioMapa">Novo ofício</button>
+    <button class="btn sec" id="btnFecharMpPj">Fechar painel</button>
+    <div id="editorOficioMapa" style="display:none">
+      <h3 id="editorOficioMapaTitulo">Ofício</h3>
+      <div class="duas">
+        <div><label for="mpOrgao">Órgão</label>
+          <select id="mpOrgao"><option>MP</option><option>PJ</option><option>Outro</option></select></div>
+        <div><label for="mpNumero">Nº do ofício</label><input type="text" id="mpNumero"></div>
+      </div>
+      <div class="duas">
+        <div><label for="mpGpOficio">Grupamento</label>
+          <select id="mpGpOficio"><option>Curvelo</option><option>Buenópolis</option><option>Três Marias</option><option>São Romão</option><option>Pirapora</option></select></div>
+        <div><label for="mpPrazo">Prazo</label><input type="text" id="mpPrazo" placeholder="Ex.: 21/12/2026"></div>
+      </div>
+      <label for="mpEntrada">Data de entrada</label>
+      <input type="date" id="mpEntrada">
+      <label for="mpSintese">Síntese</label>
+      <textarea id="mpSintese"></textarea>
+      <label for="mpStatus">Status</label>
+      <select id="mpStatus"><option>A atender</option><option>Em andamento</option><option>Concluído</option></select>
+      <div class="tres">
+        <div><label for="mpDataAtendimento">Data do atendimento</label><input type="date" id="mpDataAtendimento"></div>
+        <div><label for="mpReds">Nº REDS</label><input type="text" id="mpReds"></div>
+        <div><label for="mpResponsavel">Responsável</label><input type="text" id="mpResponsavel"></div>
+      </div>
+      <button class="btn sec" id="btnMpGerarResposta">Gerar resposta</button>
+      <label for="mpResposta">Texto da resposta</label>
+      <textarea id="mpResposta"></textarea>
+      <label for="mpDataResposta">Data da resposta</label>
+      <input type="date" id="mpDataResposta">
+      <div id="mpAnexoBox" style="display:none; margin-top:10px; font-size:14px;"></div>
+      <button class="btn" id="btnMpSalvar">Salvar ofício</button>
+      <button class="btn sec" id="btnMpFecharEditor">Fechar</button>
+      <div class="msg" id="msgMpOficio"></div>
+      <div class="erro" id="erroMpOficio"></div>
+    </div>
+  </div>
+</div>
+
+
+
+<div id="mapa" class="sem-rotulos"></div>
+<div id="dica">Selecione um <b>grupamento</b> no menu lateral<br>para carregar os pontos no mapa.</div>
+<div id="carregando">Carregando...</div>
+<div id="aviso"></div>
+
+
+
+</section>
+
+<section id="pg-gestao" class="p4-pagina">
+
+
+
+<div id="app">
+  <div class="topo">
+    <h1>Gestão 4 PEL MAMB</h1>
+    <label style="color:#fff; margin:0 0 4px;">Grupamento</label>
+    <select id="selGp">
+      <option>Curvelo</option>
+      <option>Buenópolis</option>
+      <option>Três Marias</option>
+      <option>São Romão</option>
+      <option>Pirapora</option>
+      <option>SRAI</option>
+    </select>
+  </div>
+
+  <div class="abas">
+    <button data-aba="efetivo" class="ativa">Efetivo</button>
+    <button data-aba="viaturas">Viaturas</button>
+    <button data-aba="horas">Carga Horária</button>
+    <button data-aba="cartao">Cartão Programa</button>
+  </div>
+
+  <div class="painel">
+
+    <!-- ============ CARGA HORÁRIA ============ -->
+    <div class="aba" id="aba-horas">
+      <label for="mesHoras">Mês</label>
+      <input type="month" id="mesHoras">
+      <button class="btn" id="btnCarregarHoras">Carregar</button>
+      <div class="msg" id="msgHoras"></div>
+      <div class="grade-wrap"><table class="grade" id="gradeHoras"></table></div>
+      <div class="editor" id="editorDia" style="display:none">
+        <h3 id="editorDiaTitulo">Lançamento</h3>
+        <label for="diaTipo">Tipo</label>
+        <select id="diaTipo">
+          <option value="SERVICO">Serviço</option>
+          <option value="EXTRA">Extraordinária / Operação</option>
+          <option value="FERIAS">Férias</option>
+          <option value="LICENCA">Licença</option>
+          <option value="FOLGA">Folga</option>
+          <option value="ATESTADO">Atestado</option>
+          <option value="CURSO">Curso</option>
+          <option value="VIAGEM">Viagem a serviço</option>
+          <option value="OUTRO">Outro</option>
+        </select>
+        <div id="blocoHorario">
+          <div class="tres">
+            <div><label for="diaInicio">Início</label><input type="time" id="diaInicio" value="07:00"></div>
+            <div><label for="diaFim">Fim</label><input type="time" id="diaFim" value="17:00"></div>
+            <div><label for="diaAjuste">Ajuste (+/− horas)</label><input type="number" id="diaAjuste" step="0.25" value="0"></div>
+          </div>
+          <div class="msg" id="diaTotalPrev"></div>
+        </div>
+        <label for="diaObs">Observação</label>
+        <input type="text" id="diaObs" style="width:100%;">
+        <button class="btn" id="btnSalvarDia">Salvar</button>
+        <button class="btn perigo" id="btnApagarDia">Apagar lançamento</button>
+        <button class="btn sec" id="btnFecharDia">Fechar</button>
+        <div class="erro" id="erroDia"></div>
+      </div>
+    </div>
+
+    <!-- ============ VIATURAS ============ -->
+    <div class="aba" id="aba-viaturas">
+      <div id="listaViaturas"></div>
+      <div class="editor">
+        <h3>Registrar uso</h3>
+        <div class="duas">
+          <div><label for="usoViatura">Viatura</label><select id="usoViatura" style="width:100%;"></select></div>
+          <div><label for="usoMotorista">Motorista</label><select id="usoMotorista" style="width:100%;"></select></div>
+        </div>
+        <div class="tres">
+          <div><label for="usoData">Data</label><input type="date" id="usoData"></div>
+          <div><label for="usoOdoIni">Odômetro inicial</label><input type="number" id="usoOdoIni"></div>
+          <div><label for="usoOdoFim">Odômetro final</label><input type="number" id="usoOdoFim"></div>
+        </div>
+        <label for="usoFinalidade">Finalidade</label>
+        <input type="text" id="usoFinalidade" style="width:100%;">
+        <button class="btn" id="btnUso">Registrar uso</button>
+        <div class="msg" id="msgUso"></div>
+        <div class="erro" id="erroUso"></div>
+      </div>
+      <h3 style="color:#1b3a1b;">Usos recentes</h3>
+      <div id="listaUsos"></div>
+      <div class="editor">
+        <h3>Nova viatura</h3>
+        <div class="tres">
+          <div><label for="vtrPrefixo">Prefixo</label><input type="text" id="vtrPrefixo"></div>
+          <div><label for="vtrPlaca">Placa</label><input type="text" id="vtrPlaca"></div>
+          <div><label for="vtrModelo">Modelo</label><input type="text" id="vtrModelo"></div>
+        </div>
+        <button class="btn" id="btnVtr">Adicionar viatura</button>
+        <div class="msg" id="msgVtr"></div>
+      </div>
+    </div>
+
+    <!-- ============ EFETIVO ============ -->
+    <div class="aba ativa" id="aba-efetivo">
+      <div id="listaEfetivo"></div>
+      <button class="btn" id="btnNovoMilitar">Novo militar</button>
+      <div class="editor" id="editorMilitar" style="display:none">
+        <h3 id="editorMilitarTitulo">Ficha do militar</h3>
+        <div class="duas">
+          <div><label for="mMatricula">Matrícula</label><input type="text" id="mMatricula" style="width:100%;"></div>
+          <div><label for="mPg">Posto/Graduação</label><input type="text" id="mPg" style="width:100%;"></div>
+        </div>
+        <label for="mNome">Nome completo</label>
+        <input type="text" id="mNome" style="width:100%;">
+        <div class="duas">
+          <div><label for="mTelefone">Telefone</label><input type="tel" id="mTelefone" style="width:100%;"></div>
+          <div><label for="mCpf">CPF</label><input type="text" id="mCpf" style="width:100%;"></div>
+        </div>
+        <label for="mEndereco">Endereço</label>
+        <input type="text" id="mEndereco" style="width:100%;">
+        <div class="tres">
+          <div><label for="mTpb">TPB</label><input type="text" id="mTpb" style="width:100%;"></div>
+          <div><label for="mApcaf">APCAF</label><input type="text" id="mApcaf" style="width:100%;"></div>
+          <div><label for="mAfm">AFM</label><input type="text" id="mAfm" style="width:100%;"></div>
+        </div>
+        <div class="tres">
+          <div><label for="mTcaf">TCAF</label><input type="text" id="mTcaf" style="width:100%;"></div>
+          <div><label for="mFuzil">Fuzil (cautela)</label><input type="text" id="mFuzil" style="width:100%;"></div>
+          <div><label for="mRegime">Regime de horas</label>
+            <select id="mRegime" style="width:100%;">
+              <option value="OPERACIONAL">Operacional (160h)</option>
+              <option value="EXPEDIENTE">Expediente (20/7 por dia válido)</option>
+            </select></div>
+        </div>
+        <div class="tres">
+          <div><label for="mSispatriCod">SISPATRI — código</label><input type="text" id="mSispatriCod" style="width:100%;"></div>
+          <div><label for="mSispatriNivel">SISPATRI — nível</label><input type="text" id="mSispatriNivel" style="width:100%;"></div>
+          <div><label for="mSispatriValidade">SISPATRI — validade</label><input type="text" id="mSispatriValidade" style="width:100%;"></div>
+        </div>
+        <label for="mCursos">Cursos</label>
+        <textarea id="mCursos" style="min-height:60px;"></textarea>
+        <label style="font-weight:normal;"><input type="checkbox" id="mAtivo" checked> Ativo</label>
+        <button class="btn" id="btnSalvarMilitar">Salvar ficha</button>
+        <button class="btn sec" id="btnFecharMilitar">Fechar</button>
+        <div class="msg" id="msgMilitar"></div>
+        <div class="erro" id="erroMilitar"></div>
+      </div>
+    </div>
+
+    <!-- ============ CARTÃO PROGRAMA ============ -->
+    <div class="aba" id="aba-cartao">
+      <div class="tres">
+        <div><label for="cData">Data</label><input type="date" id="cData" style="width:100%;"></div>
+        <div><label for="cTipo">Tipo</label>
+          <select id="cTipo" style="width:100%;"><option value="ORDINARIA">Ordinária</option><option value="EXTRAORDINARIA">Extraordinária</option></select></div>
+        <div><label for="cViatura">Viatura</label><select id="cViatura" style="width:100%;"></select></div>
+      </div>
+      <div class="duas">
+        <div><label for="cInicio">Início do turno</label><input type="time" id="cInicio" value="07:00" style="width:100%;"></div>
+        <div><label for="cFim">Fim do turno</label><input type="time" id="cFim" value="17:00" style="width:100%;"></div>
+      </div>
+      <label>Guarnição (marque os militares — as funções são definidas pela antiguidade)</label>
+      <div id="cEquipe"></div>
+      <div class="msg" id="cFuncoes"></div>
+      <label for="cBuscaProtocolo">Adicionar demanda — buscar pelo protocolo/código</label>
+      <input type="text" id="cBuscaProtocolo" style="width:100%;" placeholder="Ex.: 3177, 24142122668, gpcurvelo26-001">
+      <button class="btn sec" id="btnBuscarDemanda">Buscar demanda</button>
+      <div class="msg" id="msgBuscaDemanda"></div>
+      <div id="cResultadosBusca"></div>
+      <label>Demandas do cartão</label>
+      <div id="cDemandas"></div>
+      <div class="editor">
+        <h3>Demanda manual</h3>
+        <label for="cManualTexto">Texto da demanda</label>
+        <input type="text" id="cManualTexto" style="width:100%;" placeholder="Ex.: VISITAS TRANQUILIZADORAS NO BAIRRO X">
+        <label for="cManualMin">Minutos</label>
+        <input type="number" id="cManualMin" value="60">
+        <button class="btn sec" id="btnManual">Adicionar à lista</button>
+      </div>
+      <div class="editor" id="blocoDeslocamento" style="display:none">
+        <h3>Deslocamento (extraordinária)</h3>
+        <label for="cDeslocTexto">Texto</label>
+        <input type="text" id="cDeslocTexto" style="width:100%;" placeholder="Ex.: DESLOCAMENTO PARA TRÊS MARIAS">
+        <label for="cDeslocMin">Minutos</label>
+        <input type="number" id="cDeslocMin" value="60">
+      </div>
+      <button class="btn" id="btnGerarCartao">Gerar cartão programa</button>
+      <div class="erro" id="erroCartao"></div>
+      <label for="cSaida">Texto do cartão (pronto para colar no SIDS)</label>
+      <textarea id="cSaida" style="min-height:220px;"></textarea>
+      <button class="btn sec" id="btnCopiarCartao">Copiar o texto</button>
+    </div>
+
+  </div>
+</div>
+
+
+
+
+</section>
+
+<section id="pg-balcao" class="p4-pagina">
+<div class="caixa">
+  <div class="cartao">
+
+    <div id="formulario">
+      <div class="brasoes">
+        <img id="brasaoPmmg" alt="Polícia Militar de Minas Gerais">
+        <img id="brasaoMamb" alt="Batalhão de Polícia Militar de Meio Ambiente">
+      </div>
+      <h1>POLÍCIA MILITAR DE MINAS GERAIS</h1>
+      <h2>Batalhão de Polícia Militar de Meio Ambiente — 4º Pelotão</h2>
+      <p class="subt">Denúncia de balcão — registro eletrônico.<br>
+      Preencha os dados do fato. A denúncia é encaminhada ao grupamento responsável pelo município.</p>
+
+      <label for="municipio">Município do fato *</label>
+      <select id="municipio"><option value="">Selecione...</option></select>
+      <div class="dica-gp" id="dicaGp"></div>
+
+      <label for="assunto">Assunto *</label>
+      <select id="assunto"><option value="">Selecione...</option></select>
+
+      <label for="endereco">Endereço / local do fato *</label>
+      <input type="text" id="endereco" placeholder="Rua, número, bairro ou ponto de referência">
+
+      <div id="blocoMapa">
+        <label>Local no mapa <span class="opc">(toque no ponto exato do fato, se souber)</span></label>
+        <div id="mapaBalcao"></div>
+        <div class="coords" id="coords"></div>
+        <button type="button" id="btnLocalizacao">Usar minha localização atual</button>
+      </div>
+
+      <label for="sintese">Síntese dos fatos *</label>
+      <textarea id="sintese" placeholder="Descreva o que está acontecendo no local"></textarea>
+
+      <label for="denunciado">Denunciado <span class="opc">(se souber)</span></label>
+      <input type="text" id="denunciado" placeholder="Nome ou apelido do denunciado">
+
+      <label for="denunciante">Seu nome <span class="opc">(opcional)</span></label>
+      <input type="text" id="denunciante" placeholder="Nome do denunciante">
+
+      <label for="contato">Telefone de contato <span class="opc">(opcional)</span></label>
+      <input type="tel" id="contato" placeholder="(00) 00000-0000">
+
+      <input type="text" id="website" class="isca" tabindex="-1" autocomplete="off">
+
+      <button id="btnEnviar">Gerar denúncia</button>
+      <div id="erro"></div>
+      <p class="rodape">Ao gerar, você recebe um número de protocolo e o PDF da denúncia.<br>
+      Guarde o protocolo para acompanhar o atendimento.</p>
+    </div>
+
+    <div id="comprovante">
+      <p class="ok">Denúncia registrada com sucesso.</p>
+      <div id="protocolo"></div>
+      <div id="gpDestino"></div>
+      <a id="linkPdf" href="#" target="_blank" rel="noopener">Baixar / imprimir o PDF da denúncia</a>
+      <button id="btnOutra">Registrar outra denúncia</button>
+      <p class="rodape">Guarde o número do protocolo.<br>
+      A denúncia será apurada pelo grupamento responsável pelo município do fato.</p>
+    </div>
+
+  </div>
+</div>
+
+
+
+</section>
+
+<nav id="p4-nav" style="display:none">
+  <button data-ir="inicio" class="ativa"><span class="ico">🏠</span>Início</button>
+  <button data-ir="demandas"><span class="ico">🗺</span>Demandas</button>
+  <button data-ir="gestao"><span class="ico">📋</span>Gestão</button>
+  <button data-ir="balcao"><span class="ico">✍</span>Denúncia</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="shim.js"></script>
+<script src="mapa.js"></script>
+<script src="gestao.js"></script>
+<script src="balcao.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
