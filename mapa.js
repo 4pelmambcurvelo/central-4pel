@@ -66,16 +66,44 @@
   };
   var cartaoDoMapa = {};
   function registrarCartaoMapa(chave, item) { cartaoDoMapa[chave] = item; }
+  var cartaoChavePendente = null;
   function adicionarCartaoDoMapa(chave) {
-    var item = cartaoDoMapa[chave];
+    if (!cartaoDoMapa[chave]) return;
+    cartaoChavePendente = chave;
+    montarDiasCartao();
+    document.getElementById('modalDataCartao').style.display = 'flex';
+  }
+  function montarDiasCartao() {
+    var div = document.getElementById('diasCartao');
+    div.innerHTML = '';
+    var diasSemana = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    for (var i = 0; i <= 7; i++) {
+      var d = new Date();
+      d.setDate(d.getDate() + i);
+      var iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      var br = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+      var b = document.createElement('button');
+      b.className = 'dia-cartao';
+      b.innerHTML = '<b>' + (i === 0 ? 'Hoje' : diasSemana[d.getDay()]) + '</b><span>' + br + '</span>';
+      b.setAttribute('data-iso', iso);
+      b.addEventListener('click', function () { escolherDiaCartao(this.getAttribute('data-iso')); });
+      div.appendChild(b);
+    }
+  }
+  function escolherDiaCartao(iso) {
+    var item = cartaoDoMapa[cartaoChavePendente];
+    document.getElementById('modalDataCartao').style.display = 'none';
     if (!item) return;
     if (typeof window.P4_adicionarAoCartao === 'function') {
-      var ok = window.P4_adicionarAoCartao(item);
-      alert(ok ? 'Demanda adicionada ao Cartão Programa.\nEla fica em Gestão → Cartão Programa.' : 'Essa demanda já está no Cartão Programa.');
+      var ok = window.P4_adicionarAoCartao(item, iso);
+      alert(ok ? 'Demanda adicionada ao Cartão Programa nesse dia.\nEla fica em Gestão → Cartão Programa, na Data escolhida.' : 'Essa demanda já está no Cartão Programa nesse dia.');
     } else {
       alert('Não foi possível adicionar agora. Recarregue a página e tente de novo.');
     }
   }
+  document.getElementById('btnCancelarDiaCartao').addEventListener('click', function () {
+    document.getElementById('modalDataCartao').style.display = 'none';
+  });
   var camadaPoligonal = L.layerGroup().addTo(mapa);
   var camadaLimites = null;
   var camadaNomes = L.layerGroup();

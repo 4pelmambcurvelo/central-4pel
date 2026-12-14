@@ -430,9 +430,14 @@
   }
   var selecionadasCartao = [];
   var pendentesDoMapa = [];
-  window.P4_adicionarAoCartao = function (item) {
+  function dataCartaoAtual() {
+    var el = document.getElementById('cData');
+    return el ? el.value : '';
+  }
+  window.P4_adicionarAoCartao = function (item, dataISO) {
+    item.data = dataISO || item.data || dataCartaoAtual();
     var tudo = pendentesDoMapa.concat(selecionadasCartao);
-    var ja = tudo.some(function (x) { return x.fonte === item.fonte && x.codigo === item.codigo; });
+    var ja = tudo.some(function (x) { return x.fonte === item.fonte && x.codigo === item.codigo && (x.data || '') === (item.data || ''); });
     if (ja) return false;
     pendentesDoMapa.push(item);
     return true;
@@ -441,7 +446,7 @@
     montarEquipeCartao();
     if (pendentesDoMapa.length) {
       pendentesDoMapa.forEach(function (d) {
-        var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo; });
+        var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
         if (!ja) selecionadasCartao.push(d);
       });
       pendentesDoMapa = [];
@@ -463,10 +468,14 @@
     var div = document.getElementById('cDemandas');
     div.innerHTML = '';
     if (!selecionadasCartao.length) {
-      div.innerHTML = '<p class="sub">Nenhuma demanda adicionada. Busque pelo protocolo/código acima.</p>';
+      div.innerHTML = '<p class="sub">Nenhuma demanda adicionada. Busque pelo protocolo/código acima ou adicione pelo mapa/agenda.</p>';
       return;
     }
+    var dataSel = dataCartaoAtual();
+    var visiveis = 0, outrosDias = 0;
     selecionadasCartao.forEach(function (d, i) {
+      if (d.data && dataSel && d.data !== dataSel) { outrosDias++; return; }
+      visiveis++;
       var el = document.createElement('div');
       el.className = 'demanda';
       el.innerHTML = '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
@@ -475,6 +484,15 @@
         ' <button class="btn sec c-rem" data-i="' + i + '" style="padding:4px 10px; margin-top:0;">Remover</button>';
       div.appendChild(el);
     });
+    if (!visiveis) {
+      div.innerHTML = '<p class="sub">Nenhuma demanda para a data escolhida. Troque a Data ou adicione demandas.</p>';
+    }
+    if (outrosDias) {
+      var nota = document.createElement('p');
+      nota.className = 'sub';
+      nota.textContent = 'Há ' + outrosDias + ' demanda(s) marcada(s) para outro(s) dia(s) — troque a Data do cartão para vê-las.';
+      div.appendChild(nota);
+    }
     div.querySelectorAll('.c-rem').forEach(function (b) {
       b.addEventListener('click', function () {
         guardarMinutosCartao();
@@ -507,8 +525,9 @@
           b.style.marginTop = '6px';
           b.textContent = 'Adicionar ao cartão';
           b.addEventListener('click', function () {
-            var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo; });
-            if (ja) { msg.textContent = 'Essa demanda já está no cartão.'; return; }
+            d.data = dataCartaoAtual();
+            var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
+            if (ja) { msg.textContent = 'Essa demanda já está no cartão desta data.'; return; }
             selecionadasCartao.push(d);
             desenharSelecionadasCartao();
             msg.textContent = 'Demanda adicionada ao cartão.';
@@ -528,9 +547,14 @@
     if (!texto) return;
     selecionadasCartao.push({
       fonte: 'MANUAL', codigo: '', municipio: '', endereco: '', assunto: '',
+      data: dataCartaoAtual(),
       texto: texto.toUpperCase(), minutos: Number(document.getElementById('cManualMin').value) || 60
     });
     document.getElementById('cManualTexto').value = '';
+    desenharSelecionadasCartao();
+  });
+  document.getElementById('cData').addEventListener('change', function () {
+    guardarMinutosCartao();
     desenharSelecionadasCartao();
   });
   document.getElementById('cTipo').addEventListener('change', function () {
@@ -541,13 +565,16 @@
     var erro = document.getElementById('erroCartao');
     erro.textContent = '';
     guardarMinutosCartao();
-    var demandas = selecionadasCartao.map(function (d, i) {
+    var dataSel = dataCartaoAtual();
+    var demandas = [];
+    selecionadasCartao.forEach(function (d, i) {
+      if (d.data && dataSel && d.data !== dataSel) return;
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
-      return { texto: texto, minutos: d.minutos || 60 };
+      demandas.push({ texto: texto, minutos: d.minutos || 60 });
     });
-    if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão.'; return; }
+    if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão nesta data.'; return; }
     var p = {
       tipo: document.getElementById('cTipo').value,
       inicio: document.getElementById('cInicio').value,

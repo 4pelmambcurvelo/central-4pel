@@ -48,6 +48,36 @@
   #pg-demandas #painelRespBalcao .msg { font-size: 13px; color: #1b3a1b; min-height: 16px; margin-top: 8px; }
   #pg-demandas #painelRespBalcao .erro { color: #b71c1c; font-size: 14px; min-height: 18px; margin-top: 8px; }
   #pg-demandas .leaflet-popup-content button.acao { margin-top: 7px; font-size: 13px; font-weight: bold; padding: 6px 10px; border: 0; border-radius: 5px; background: #1b3a1b; color: #fff; cursor: pointer; }
+  #pg-demandas #modalDataCartao { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1700; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+  #pg-demandas #modalDataCartao .caixa { background: #fff; border-radius: 12px; max-width: 420px; width: 100%; padding: 18px; box-sizing: border-box; color: #222; }
+  #pg-demandas #modalDataCartao h3 { margin: 0 0 4px; font-size: 16px; color: #1b3a1b; }
+  #pg-demandas #modalDataCartao p { margin: 0 0 10px; font-size: 13.5px; color: #555; }
+  #pg-demandas #modalDataCartao #diasCartao { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #pg-demandas #modalDataCartao .dia-cartao { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 6px; border: 1px solid #1b3a1b; border-radius: 8px; background: #f4f8f4; color: #1b3a1b; cursor: pointer; font-size: 13px; }
+  #pg-demandas #modalDataCartao .dia-cartao span { color: #555; font-size: 12.5px; }
+  #pg-demandas #modalDataCartao .btn-sec { margin-top: 12px; width: 100%; font-size: 14px; font-weight: bold; padding: 9px; border-radius: 6px; background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; cursor: pointer; }
+  #pg-agenda .ag-wrap { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
+  #pg-agenda .ag-titulo { margin: 4px 0 4px; font-size: 19px; color: #1b5e20; }
+  #pg-agenda .ag-sub { font-size: 13px; color: #555; line-height: 1.5; margin: 0 0 10px; }
+  #pg-agenda .ag-lab { display: block; font-size: 13px; font-weight: bold; margin: 9px 0 3px; }
+  #pg-agenda select, #pg-agenda input[type="text"], #pg-agenda input[type="date"], #pg-agenda textarea { width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; }
+  #pg-agenda .ag-item { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 12px 14px; margin-top: 10px; border-left: 5px solid #f9a825; }
+  #pg-agenda .ag-item.concluido { border-left-color: #2e7d32; opacity: .75; }
+  #pg-agenda .ag-item.atrasado { border-left-color: #d32f2f; }
+  #pg-agenda .ag-item .quando { font-weight: bold; color: #1b5e20; font-size: 14px; }
+  #pg-agenda .ag-item .tipo { display: inline-block; background: #e8f5e9; color: #1b5e20; border-radius: 10px; padding: 1px 8px; font-size: 11.5px; font-weight: bold; margin-left: 6px; }
+  #pg-agenda .ag-item h4 { margin: 6px 0 3px; font-size: 15px; }
+  #pg-agenda .ag-item p { margin: 0; font-size: 13px; color: #444; line-height: 1.45; }
+  #pg-agenda .ag-item .acoes { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #pg-agenda .ag-btn { font-size: 13px; font-weight: bold; padding: 8px 12px; border: 0; border-radius: 6px; background: #1b3a1b; color: #fff; cursor: pointer; }
+  #pg-agenda .ag-btn.sec { background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; }
+  #pg-agenda a.ag-btn.link { background: #e8f5e9; color: #1b5e20; text-decoration: none; display: inline-block; }
+  #pg-agenda .ag-novo { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 14px; margin-top: 18px; }
+  #pg-agenda .ag-novo h3 { margin: 0 0 4px; font-size: 15px; color: #1b5e20; }
+  #pg-agenda .ag-novo .ag-btn { width: 100%; margin-top: 12px; padding: 11px; font-size: 14px; }
+  #pg-agenda .ag-msg { font-size: 13px; color: #1b5e20; min-height: 16px; margin-top: 8px; }
+  #pg-agenda .ag-erro { color: #b71c1c; font-size: 13.5px; min-height: 16px; margin-top: 6px; }
+  #pg-agenda .ag-vazio { color: #777; font-size: 13.5px; margin-top: 12px; }
 #pg-demandas,
 #pg-demandas { margin: 0; padding: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; }#pg-demandas #mapa { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }#pg-demandas /* ---------- menu lateral ---------- */
   #menu {
@@ -237,6 +267,10 @@
     <h3>📋 Gestão</h3>
     <p>Efetivo, viaturas, carga horária e cartão programa dos grupamentos.</p>
   </div>
+  <div class="cartao-atalho" data-ir="agenda">
+    <h3>📅 Agenda</h3>
+    <p><span class="num" id="cntAgenda">–</span> compromissos pendentes nos próximos 7 dias (ordens de serviço, apoios, ofícios).</p>
+  </div>
   <div class="cartao-atalho" data-ir="balcao">
     <h3>✍ Nova denúncia de balcão</h3>
     <p>Registra a denúncia e gera o PDF com o protocolo do grupamento.</p>
@@ -418,6 +452,15 @@
 </div>
 
 <div id="mapa" class="sem-rotulos"></div>
+
+<div id="modalDataCartao">
+  <div class="caixa">
+    <h3>Adicionar ao cartão programa</h3>
+    <p>Para qual dia é o atendimento?</p>
+    <div id="diasCartao"></div>
+    <button class="btn-sec" id="btnCancelarDiaCartao">Cancelar</button>
+  </div>
+</div>
 <div id="dica">Selecione um <b>grupamento</b> no menu lateral<br>para carregar os pontos no mapa.</div>
 <div id="carregando">Carregando...</div>
 <div id="aviso"></div>
@@ -624,6 +667,53 @@
 
 </section>
 
+<section id="pg-agenda" class="p4-pagina">
+  <div class="ag-wrap">
+    <h2 class="ag-titulo">📅 Agenda do 4 PEL</h2>
+    <p class="ag-sub">Compromissos das ordens de serviço, apoios e ofícios. Os documentos ficam na pasta <b>Agenda</b> do Drive: jogue o arquivo lá e avise a Muse, que ela lê e lança os itens aqui com as datas.</p>
+    <label class="ag-lab" for="agGpFiltro">Grupamento</label>
+    <select id="agGpFiltro">
+      <option value="">Todos os grupamentos</option>
+      <option>Curvelo</option>
+      <option>Buenópolis</option>
+      <option>Três Marias</option>
+      <option>São Romão</option>
+      <option>Pirapora</option>
+    </select>
+    <div id="listaAgenda"><p class="ag-vazio">Carregando...</p></div>
+    <div class="ag-novo">
+      <h3>Novo compromisso (manual)</h3>
+      <label class="ag-lab" for="agData">Data</label>
+      <input type="date" id="agData">
+      <label class="ag-lab" for="agTipo">Tipo</label>
+      <select id="agTipo">
+        <option>Ordem de Serviço</option>
+        <option>Apoio IMA</option>
+        <option>Ofício</option>
+        <option>Operação</option>
+        <option>Outro</option>
+      </select>
+      <label class="ag-lab" for="agGp">Grupamento</label>
+      <select id="agGp">
+        <option>Curvelo</option>
+        <option>Buenópolis</option>
+        <option>Três Marias</option>
+        <option>São Romão</option>
+        <option>Pirapora</option>
+      </select>
+      <label class="ag-lab" for="agTitulo">Título</label>
+      <input type="text" id="agTitulo" placeholder="Ex.: OSv 052/2026 — Operação ...">
+      <label class="ag-lab" for="agDescricao">Descrição</label>
+      <textarea id="agDescricao" placeholder="O que precisa ser feito, local, horário..."></textarea>
+      <label class="ag-lab" for="agDoc">Link do documento (opcional)</label>
+      <input type="text" id="agDoc" placeholder="https://drive.google.com/...">
+      <button class="ag-btn" id="btnAgSalvar">Adicionar à agenda</button>
+      <div class="ag-msg" id="agMsg"></div>
+      <div class="ag-erro" id="agErro"></div>
+    </div>
+  </div>
+</section>
+
 <section id="pg-balcao" class="p4-pagina">
 <div class="caixa">
   <div class="cartao">
@@ -696,6 +786,7 @@
   <button data-ir="inicio" class="ativa"><span class="ico">🏠</span>Início</button>
   <button data-ir="demandas"><span class="ico">🗺</span>Demandas</button>
   <button data-ir="gestao"><span class="ico">📋</span>Gestão</button>
+  <button data-ir="agenda"><span class="ico">📅</span>Agenda</button>
   <button data-ir="balcao"><span class="ico">✍</span>Denúncia</button>
 </nav>
 
@@ -704,6 +795,7 @@
 <script src="mapa.js"></script>
 <script src="gestao.js"></script>
 <script src="balcao.js"></script>
+<script src="agenda.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

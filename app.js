@@ -43,6 +43,7 @@ function mostrarPagina(nome) {
     iniciarGestao();
   }
   if (nome === 'balcao') iniciarBalcao();
+  if (nome === 'agenda') iniciarAgenda();
 }
 
 function carregarPainel() {
@@ -61,6 +62,19 @@ function carregarPainel() {
     var n = 0;
     (lista || []).forEach(function (o) { if (o.status === 'A atender') n++; });
     document.getElementById('cntOficios').textContent = n;
+  }, function () {});
+  p4Chamar('getAgenda', [P4_TOKEN], function (lista) {
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var limite = new Date(hoje); limite.setDate(limite.getDate() + 7);
+    var n = 0;
+    (lista || []).forEach(function (it) {
+      if (it.status !== 'Pendente') return;
+      var p = String(it.data || '').split('/');
+      if (p.length !== 3) return;
+      var d = new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]));
+      if (d <= limite) n++;
+    });
+    document.getElementById('cntAgenda').textContent = n;
   }, function () {});
 }
 
