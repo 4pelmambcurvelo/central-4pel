@@ -75,7 +75,7 @@
   });
 
   /* ---------------- carga horária ---------------- */
-  var ABREV = { FERIAS: 'FER', LICENCA: 'LIC', FOLGA: 'FOL', ATESTADO: 'ATE', CURSO: 'CUR', VIAGEM: 'VIA', OUTRO: 'OUT' };
+  var ABREV = { FERIAS: 'FER', PREMIO: 'FPR', LICENCA: 'LIC', FOLGA: 'FOL', ATESTADO: 'ATE', CURSO: 'CUR', VIAGEM: 'VIA', OUTRO: 'OUT' };
 
   function carregarHoras() {
     var anoMes = document.getElementById('mesHoras').value;
@@ -325,6 +325,128 @@
       .withFailureHandler(function (e) { falhaAcesso(e); })
       .getEfetivo(TOKEN, '');
   }
+  /* ----- ficha: listas dinâmicas (TPB/APCAF/PSOPM, credenciamentos, cursos, férias) ----- */
+  var fichaListas = { credenciamentos: [], cursos: [] };
+
+  function opcoesPeriodo(tipo) {
+    var h = '';
+    var anoAtual = new Date().getFullYear();
+    if (tipo === 'bienio') {
+      for (var y = anoAtual - 2; y <= anoAtual + 6; y++) h += '<option value="' + y + '/' + (y + 1) + '">' + y + '/' + (y + 1) + '</option>';
+    } else {
+      for (var a = anoAtual - 2; a <= anoAtual + 6; a++) h += '<option value="' + a + '">' + a + '</option>';
+    }
+    return h;
+  }
+  function linhaPeriodo(tipo, periodo, data) {
+    var div = document.createElement('div');
+    div.className = 'fx-linha';
+    div.innerHTML = '<select class="fx-periodo">' + opcoesPeriodo(tipo) + '</select>' +
+      '<input type="date" class="fx-data" title="Data em que o militar vai realizar">' +
+      '<button class="btn sec fx-x" type="button">✕</button>';
+    div.querySelector('.fx-periodo').value = periodo || '';
+    div.querySelector('.fx-data').value = data || '';
+    div.querySelector('.fx-x').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+  function montarPeriodos(idLista, tipo, entradas, chave) {
+    var box = document.getElementById(idLista);
+    box.innerHTML = '';
+    (entradas || []).forEach(function (e) {
+      box.appendChild(linhaPeriodo(tipo, e[chave], e.data));
+    });
+  }
+  function lerPeriodos(idLista, chave) {
+    var saida = [];
+    document.getElementById(idLista).querySelectorAll('.fx-linha').forEach(function (div) {
+      var item = {};
+      item[chave] = div.querySelector('.fx-periodo').value;
+      item.data = div.querySelector('.fx-data').value;
+      var ag = div.getAttribute('data-agenda');
+      if (ag) item.agendaId = ag;
+      saida.push(item);
+    });
+    return saida;
+  }
+  function guardarAgendaIds(idLista, entradas) {
+    var divs = document.getElementById(idLista).querySelectorAll('.fx-linha');
+    (entradas || []).forEach(function (e, i) {
+      if (divs[i] && e.agendaId) divs[i].setAttribute('data-agenda', e.agendaId);
+    });
+  }
+  function renderChips(idLista, lista) {
+    var box = document.getElementById(idLista);
+    box.innerHTML = '';
+    lista.forEach(function (txt, i) {
+      var chip = document.createElement('span');
+      chip.className = 'fx-chip';
+      chip.innerHTML = esc(txt) + ' <button type="button" title="Remover">✕</button>';
+      chip.querySelector('button').addEventListener('click', function () {
+        lista.splice(i, 1);
+        renderChips(idLista, lista);
+      });
+      box.appendChild(chip);
+    });
+  }
+  function linhaFerias(f) {
+    var div = document.createElement('div');
+    div.className = 'fx-linha';
+    div.innerHTML = '<select class="fx-ftipo"><option value="FERIAS">Férias</option>' +
+      '<option value="PREMIO">Férias-prêmio</option></select>' +
+      '<input type="date" class="fx-fini" title="Início">' +
+      '<input type="date" class="fx-ffim" title="Fim">' +
+      '<button class="btn sec fx-x" type="button">✕</button>';
+    if (f) {
+      div.querySelector('.fx-ftipo').value = f.tipo || 'FERIAS';
+      div.querySelector('.fx-fini').value = f.inicio || '';
+      div.querySelector('.fx-ffim').value = f.fim || '';
+    }
+    div.querySelector('.fx-x').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+  function montarFerias(entradas) {
+    var box = document.getElementById('listaFerias');
+    box.innerHTML = '';
+    (entradas || []).forEach(function (f) { box.appendChild(linhaFerias(f)); });
+  }
+  function lerFerias() {
+    var saida = [];
+    document.getElementById('listaFerias').querySelectorAll('.fx-linha').forEach(function (div) {
+      saida.push({
+        tipo: div.querySelector('.fx-ftipo').value,
+        inicio: div.querySelector('.fx-fini').value,
+        fim: div.querySelector('.fx-ffim').value
+      });
+    });
+    return saida;
+  }
+  document.getElementById('btnAddTpb').addEventListener('click', function () {
+    document.getElementById('listaTpb').appendChild(linhaPeriodo('bienio', '', ''));
+  });
+  document.getElementById('btnAddApcaf').addEventListener('click', function () {
+    document.getElementById('listaApcaf').appendChild(linhaPeriodo('ano', '', ''));
+  });
+  document.getElementById('btnAddPsopm').addEventListener('click', function () {
+    document.getElementById('listaPsopm').appendChild(linhaPeriodo('ano', '', ''));
+  });
+  document.getElementById('btnAddFerias').addEventListener('click', function () {
+    document.getElementById('listaFerias').appendChild(linhaFerias(null));
+  });
+  document.getElementById('btnAddCred').addEventListener('click', function () {
+    var inp = document.getElementById('novoCred');
+    if (!inp.value.trim()) return;
+    fichaListas.credenciamentos.push(inp.value.trim());
+    inp.value = '';
+    renderChips('listaCred', fichaListas.credenciamentos);
+  });
+  document.getElementById('btnAddCurso').addEventListener('click', function () {
+    var inp = document.getElementById('novoCurso');
+    if (!inp.value.trim()) return;
+    fichaListas.cursos.push(inp.value.trim());
+    inp.value = '';
+    renderChips('listaCursos', fichaListas.cursos);
+  });
+
   function abrirMilitar(m) {
     militarEditando = m || null;
     document.getElementById('editorMilitarTitulo').textContent =
@@ -332,13 +454,27 @@
     var v = function (id, val) { document.getElementById(id).value = val || ''; };
     v('mMatricula', m && m.matricula); v('mPg', m && m.pg); v('mNome', m && m.nome);
     v('mTelefone', m && m.telefone); v('mCpf', m && m.cpf); v('mEndereco', m && m.endereco);
-    v('mTpb', m && m.tpb); v('mApcaf', m && m.apcaf); v('mAfm', m && m.afm);
-    v('mTcaf', m && m.tcaf); v('mFuzil', m && m.fuzil);
-    v('mSispatriCod', m && m.sispatriCod); v('mSispatriNivel', m && m.sispatriNivel);
-    v('mSispatriValidade', m && m.sispatriValidade); v('mCursos', m && m.cursos);
     document.getElementById('mRegime').value = m ? m.regime : 'OPERACIONAL';
     document.getElementById('mOrdem').value = (m && m.ordem && m.ordem !== 999) ? m.ordem : '';
     document.getElementById('mAtivo').checked = m ? m.ativo : true;
+    var ex = (m && m.extras) || { tpb: [], apcaf: [], psopm: [], credenciamentos: [], cursos: [], ferias: [] };
+    montarPeriodos('listaTpb', 'bienio', ex.tpb, 'bienio');
+    guardarAgendaIds('listaTpb', ex.tpb);
+    montarPeriodos('listaApcaf', 'ano', ex.apcaf, 'ano');
+    guardarAgendaIds('listaApcaf', ex.apcaf);
+    montarPeriodos('listaPsopm', 'ano', ex.psopm, 'ano');
+    guardarAgendaIds('listaPsopm', ex.psopm);
+    fichaListas.credenciamentos = (ex.credenciamentos || []).slice();
+    var cursosIni = (ex.cursos || []).slice();
+    if (!cursosIni.length && m && m.cursos) {
+      cursosIni = String(m.cursos).split(/;|\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    fichaListas.cursos = cursosIni;
+    renderChips('listaCred', fichaListas.credenciamentos);
+    renderChips('listaCursos', fichaListas.cursos);
+    document.getElementById('novoCred').value = '';
+    document.getElementById('novoCurso').value = '';
+    montarFerias(ex.ferias);
     document.getElementById('msgMilitar').textContent = '';
     document.getElementById('erroMilitar').textContent = '';
     document.getElementById('editorMilitar').style.display = 'block';
@@ -353,11 +489,16 @@
       linha: militarEditando ? militarEditando.linha : null,
       matricula: g('mMatricula'), pg: g('mPg'), nome: g('mNome'), gp: gp(),
       telefone: g('mTelefone'), cpf: g('mCpf'), endereco: g('mEndereco'),
-      tpb: g('mTpb'), apcaf: g('mApcaf'), afm: g('mAfm'), tcaf: g('mTcaf'),
-      fuzil: g('mFuzil'), sispatriCod: g('mSispatriCod'),
-      sispatriNivel: g('mSispatriNivel'), sispatriValidade: g('mSispatriValidade'),
-      cursos: g('mCursos'), ordem: g('mOrdem'), regime: document.getElementById('mRegime').value,
-      ativo: document.getElementById('mAtivo').checked
+      ordem: g('mOrdem'), regime: document.getElementById('mRegime').value,
+      ativo: document.getElementById('mAtivo').checked,
+      extras: {
+        tpb: lerPeriodos('listaTpb', 'bienio'),
+        apcaf: lerPeriodos('listaApcaf', 'ano'),
+        psopm: lerPeriodos('listaPsopm', 'ano'),
+        credenciamentos: fichaListas.credenciamentos.slice(),
+        cursos: fichaListas.cursos.slice(),
+        ferias: lerFerias()
+      }
     };
     if (!m.matricula || !m.nome) {
       document.getElementById('erroMilitar').textContent = 'Informe matrícula e nome.';

@@ -241,7 +241,7 @@
   .item {
     display: block; width: 100%; text-align: left; font-size: 14px; padding: 9px 10px; margin-bottom: 6px;
     border: 1px solid #bbb; border-radius: 6px; background: #f7f7f7; cursor: pointer; box-sizing: border-box;
-  }#pg-gestao .item .sub { color: #555; font-size: 13px; }#pg-gestao .cartao-vtr { border: 1px solid #bbb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #f7f7f7; }#pg-gestao .cartao-vtr b { color: #1b3a1b; }#pg-gestao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }#pg-gestao .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  }#pg-gestao .item .sub { color: #555; font-size: 13px; }#pg-gestao .cartao-vtr { border: 1px solid #bbb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #f7f7f7; }#pg-gestao .cartao-vtr b { color: #1b3a1b; }#pg-gestao .ficha-sec { margin: 16px 0 6px; color: #1b5e20; font-size: 14.5px; }#pg-gestao .fx-linha { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }#pg-gestao .fx-linha select, #pg-gestao .fx-linha input { flex: 1; min-width: 105px; }#pg-gestao .fx-linha .fx-x { flex: 0 0 auto; }#pg-gestao .fx-chip { display: inline-block; background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 12px; padding: 3px 6px 3px 10px; margin: 0 6px 6px 0; font-size: 13px; }#pg-gestao .fx-chip button { border: none; background: none; color: #b71c1c; font-weight: bold; cursor: pointer; font-size: 13px; padding: 0 2px; }#pg-gestao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }#pg-gestao .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   @media (max-width: 640px) {#pg-gestao .duas,
 #pg-gestao .tres { grid-template-columns: 1fr; } }#pg-gestao .editor { border: 1px solid #1b3a1b; border-radius: 8px; padding: 12px; margin-top: 12px; background: #f4f8f4; }#pg-gestao .editor h3 { margin: 0 0 6px; font-size: 15px; color: #1b3a1b; }#pg-gestao .demanda { border: 1px solid #bbb; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; background: #fff; }#pg-gestao .demanda input[type="number"] { width: 70px; }#pg-gestao .demanda input[type="text"] { width: 90px; }#pg-gestao .item.compacto {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -563,6 +563,7 @@
           <option value="SERVICO">Serviço</option>
           <option value="EXTRA">Extraordinária / Operação</option>
           <option value="FERIAS">Férias</option>
+          <option value="PREMIO">Férias-prêmio</option>
           <option value="LICENCA">Licença</option>
           <option value="FOLGA">Folga</option>
           <option value="ATESTADO">Atestado</option>
@@ -626,31 +627,38 @@
         </div>
         <label for="mEndereco">Endereço</label>
         <input type="text" id="mEndereco" style="width:100%;">
-        <div class="tres">
-          <div><label for="mTpb">TPB</label><input type="text" id="mTpb" style="width:100%;"></div>
-          <div><label for="mApcaf">APCAF</label><input type="text" id="mApcaf" style="width:100%;"></div>
-          <div><label for="mAfm">AFM</label><input type="text" id="mAfm" style="width:100%;"></div>
-        </div>
-        <div class="tres">
-          <div><label for="mTcaf">TCAF</label><input type="text" id="mTcaf" style="width:100%;"></div>
-          <div><label for="mFuzil">Fuzil (cautela)</label><input type="text" id="mFuzil" style="width:100%;"></div>
+        <div class="duas">
           <div><label for="mRegime">Regime de horas</label>
             <select id="mRegime" style="width:100%;">
               <option value="OPERACIONAL">Operacional (160h)</option>
               <option value="EXPEDIENTE">Expediente (20/7 por dia válido)</option>
             </select></div>
+          <div><label for="mOrdem">Ordem (antiguidade no GP)</label><input type="number" id="mOrdem" style="width:100%;"></div>
         </div>
-        <div class="tres">
-          <div><label for="mSispatriCod">SISPATRI — código</label><input type="text" id="mSispatriCod" style="width:100%;"></div>
-          <div><label for="mSispatriNivel">SISPATRI — nível</label><input type="text" id="mSispatriNivel" style="width:100%;"></div>
-          <div><label for="mSispatriValidade">SISPATRI — validade</label><input type="text" id="mSispatriValidade" style="width:100%;"></div>
+        <h4 class="ficha-sec">TPB — por biênio · a data vai para a Agenda</h4>
+        <div id="listaTpb"></div>
+        <button class="btn sec" id="btnAddTpb" type="button">+ Adicionar biênio</button>
+        <h4 class="ficha-sec">APCAF — por ano · a data vai para a Agenda</h4>
+        <div id="listaApcaf"></div>
+        <button class="btn sec" id="btnAddApcaf" type="button">+ Adicionar ano</button>
+        <h4 class="ficha-sec">PSOPM — por ano · a data vai para a Agenda</h4>
+        <div id="listaPsopm"></div>
+        <button class="btn sec" id="btnAddPsopm" type="button">+ Adicionar ano</button>
+        <h4 class="ficha-sec">Credenciamentos</h4>
+        <div id="listaCred"></div>
+        <div class="fx-linha">
+          <input type="text" id="novoCred" placeholder="Ex.: credenciado para...">
+          <button class="btn sec" id="btnAddCred" type="button">+ Adicionar</button>
         </div>
-        <div class="duas">
-          <div><label for="mOrdem">Ordem (antiguidade no GP)</label><input type="number" id="mOrdem"></div>
-          <div></div>
+        <h4 class="ficha-sec">Cursos</h4>
+        <div id="listaCursos"></div>
+        <div class="fx-linha">
+          <input type="text" id="novoCurso" placeholder="Nome do curso">
+          <button class="btn sec" id="btnAddCurso" type="button">+ Adicionar</button>
         </div>
-        <label for="mCursos">Cursos</label>
-        <textarea id="mCursos" style="min-height:60px;"></textarea>
+        <h4 class="ficha-sec">Férias e férias-prêmio · vão para a Carga Horária</h4>
+        <div id="listaFerias"></div>
+        <button class="btn sec" id="btnAddFerias" type="button">+ Adicionar período</button>
         <label style="font-weight:normal;"><input type="checkbox" id="mAtivo" checked> Ativo</label>
         <button class="btn" id="btnSalvarMilitar">Salvar ficha</button>
         <button class="btn sec" id="btnFecharMilitar">Fechar</button>
