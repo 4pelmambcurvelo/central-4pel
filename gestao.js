@@ -24,6 +24,12 @@
   function fmtNum(n) {
     return String(Math.round(n * 100) / 100).replace('.', ',');
   }
+  function fmtSaldo(v) {
+    v = Number(v) || 0;
+    var cor = v > 0 ? '#2e7d32' : (v < 0 ? '#b71c1c' : 'inherit');
+    var sinal = v > 0 ? '+' : '';
+    return '<span style="color:' + cor + ';font-weight:bold;">' + sinal + fmtNum(v) + '</span>';
+  }
   function dataBR(iso) {
     if (!iso) return '';
     var p = iso.split('-');
@@ -94,7 +100,7 @@
     var t = document.getElementById('gradeHoras');
     var h = '<tr><th class="nome">Militar</th>';
     for (var d = 1; d <= r.diasNoMes; d++) h += '<th>' + d + '</th>';
-    h += '<th>DV</th><th>Total</th><th>Prev.</th><th>Sit.</th><th>Saldo</th></tr>';
+    h += '<th>DV</th><th>Saldo ant.</th><th>Total</th><th>Prev.</th><th>Sit.</th><th>Saldo reman.</th></tr>';
     r.militares.forEach(function (m) {
       h += '<tr><td class="nome">' + esc(m.pg) + ' ' + esc(m.nome.split(' ').slice(0, 2).join(' ')) + '</td>';
       for (var d = 1; d <= r.diasNoMes; d++) {
@@ -109,9 +115,10 @@
         h += '<td class="' + cls + '" data-mat="' + esc(m.matricula) + '" data-nome="' +
           esc(m.pg + ' ' + m.nome) + '" data-dia="' + d + '">' + txt + '</td>';
       }
-      h += '<td>' + m.diasValidos + '</td><td class="resumo">' + fmtNum(m.total) +
+      h += '<td>' + m.diasValidos + '</td><td>' + fmtSaldo(m.saldoAnterior) +
+        '</td><td class="resumo">' + fmtNum(m.total) +
         '</td><td>' + fmtNum(m.previsao) + '</td><td class="' + m.situacao + '">' +
-        m.situacao + '</td><td class="resumo">' + fmtNum(m.saldo) + '</td></tr>';
+        m.situacao + '</td><td class="resumo">' + fmtSaldo(m.saldo) + '</td></tr>';
     });
     t.innerHTML = h;
     t.querySelectorAll('td.dia').forEach(function (td) {
@@ -330,6 +337,7 @@
     v('mSispatriCod', m && m.sispatriCod); v('mSispatriNivel', m && m.sispatriNivel);
     v('mSispatriValidade', m && m.sispatriValidade); v('mCursos', m && m.cursos);
     document.getElementById('mRegime').value = m ? m.regime : 'OPERACIONAL';
+    document.getElementById('mOrdem').value = (m && m.ordem && m.ordem !== 999) ? m.ordem : '';
     document.getElementById('mAtivo').checked = m ? m.ativo : true;
     document.getElementById('msgMilitar').textContent = '';
     document.getElementById('erroMilitar').textContent = '';
@@ -348,7 +356,7 @@
       tpb: g('mTpb'), apcaf: g('mApcaf'), afm: g('mAfm'), tcaf: g('mTcaf'),
       fuzil: g('mFuzil'), sispatriCod: g('mSispatriCod'),
       sispatriNivel: g('mSispatriNivel'), sispatriValidade: g('mSispatriValidade'),
-      cursos: g('mCursos'), regime: document.getElementById('mRegime').value,
+      cursos: g('mCursos'), ordem: g('mOrdem'), regime: document.getElementById('mRegime').value,
       ativo: document.getElementById('mAtivo').checked
     };
     if (!m.matricula || !m.nome) {
