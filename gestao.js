@@ -1,3 +1,4 @@
+
   TOKEN = P4_TOKEN;
   var GP = 'Curvelo';
   var efetivoCache = [];
@@ -428,9 +429,23 @@
     return marcados.map(function (c) { return c.value; });
   }
   var selecionadasCartao = [];
+  var pendentesDoMapa = [];
+  window.P4_adicionarAoCartao = function (item) {
+    var tudo = pendentesDoMapa.concat(selecionadasCartao);
+    var ja = tudo.some(function (x) { return x.fonte === item.fonte && x.codigo === item.codigo; });
+    if (ja) return false;
+    pendentesDoMapa.push(item);
+    return true;
+  };
   function prepararCartao() {
     montarEquipeCartao();
-    selecionadasCartao = [];
+    if (pendentesDoMapa.length) {
+      pendentesDoMapa.forEach(function (d) {
+        var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo; });
+        if (!ja) selecionadasCartao.push(d);
+      });
+      pendentesDoMapa = [];
+    }
     manuaisCartao = [];
     var r = document.getElementById('cResultadosBusca');
     if (r) r.innerHTML = '';

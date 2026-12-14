@@ -35,6 +35,19 @@
   #pg-inicio .cartao-atalho .num { font-size: 22px; font-weight: bold; color: #1b5e20; }
   #pg-inicio .boas { padding: 16px 14px 0; max-width: 760px; margin: 0 auto; color: #444; font-size: 14px; }
   #pg-inicio a.cartao-atalho { text-decoration: none; display: block; }
+  #pg-demandas #painelRespBalcao { position: fixed; inset: 0; background: #eef3ee; z-index: 1600; display: none; overflow-y: auto; padding: 14px; box-sizing: border-box; }
+  #pg-demandas #painelRespBalcao .folha { background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18); max-width: 780px; margin: 0 auto; padding: 18px; box-sizing: border-box; color: #222; }
+  #pg-demandas #painelRespBalcao h1 { font-size: 17px; margin: 0 0 2px; color: #1b3a1b; }
+  #pg-demandas #painelRespBalcao .subt { color: #666; font-size: 13px; margin-bottom: 10px; }
+  #pg-demandas #painelRespBalcao label { display: block; font-size: 13px; font-weight: bold; margin: 9px 0 3px; }
+  #pg-demandas #painelRespBalcao input[type="text"], #pg-demandas #painelRespBalcao input[type="date"], #pg-demandas #painelRespBalcao select, #pg-demandas #painelRespBalcao textarea { width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; }
+  #pg-demandas #painelRespBalcao textarea { min-height: 70px; }
+  #pg-demandas #painelRespBalcao .btn { font-size: 14px; font-weight: bold; padding: 9px 14px; border: 0; border-radius: 6px; background: #1b3a1b; color: #fff; cursor: pointer; margin-top: 10px; }
+  #pg-demandas #painelRespBalcao .btn.sec { background: #fff; color: #1b3a1b; border: 1px solid #1b3a1b; }
+  #pg-demandas #painelRespBalcao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #pg-demandas #painelRespBalcao .msg { font-size: 13px; color: #1b3a1b; min-height: 16px; margin-top: 8px; }
+  #pg-demandas #painelRespBalcao .erro { color: #b71c1c; font-size: 14px; min-height: 18px; margin-top: 8px; }
+  #pg-demandas .leaflet-popup-content button.acao { margin-top: 7px; font-size: 13px; font-weight: bold; padding: 6px 10px; border: 0; border-radius: 5px; background: #1b3a1b; color: #fff; cursor: pointer; }
 #pg-demandas,
 #pg-demandas { margin: 0; padding: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; }#pg-demandas #mapa { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }#pg-demandas /* ---------- menu lateral ---------- */
   #menu {
@@ -276,7 +289,8 @@
         <a class="demanda-link" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener"><b>DDU</b> — Denúncias <span class="vai">abrir na Sala de Apoio →</span></a>
       </div>
       <div class="demanda-tipo">
-        <a class="demanda-link" href="#" id="linkMpPj"><b>MP/PJ</b> — Ofícios do MP e do Judiciário <span class="vai">abrir painel →</span></a>
+        <label class="sit-item"><input type="checkbox" id="chkMpPj" checked> <b>MP/PJ</b> — Ofícios do MP e do Judiciário</label>
+        <a class="mini-link" href="#" id="linkMpPj">Abrir o painel de ofícios</a>
       </div>
     </div>
   </div>
@@ -308,7 +322,7 @@
 
   <div id="contador"><span class="nada">Nenhum grupamento selecionado.</span></div>
 
-
+  
 
   <div class="rodape" id="rodape">Carregando dados da planilha...</div>
 </div>
@@ -347,6 +361,8 @@
       <input type="date" id="mpEntrada">
       <label for="mpSintese">Síntese</label>
       <textarea id="mpSintese"></textarea>
+      <label for="mpEndereco">Endereço / local do fato (para o pino no mapa)</label>
+      <input type="text" id="mpEndereco" placeholder="Rua, número, bairro ou ponto de referência">
       <label for="mpStatus">Status</label>
       <select id="mpStatus"><option>A atender</option><option>Em andamento</option><option>Concluído</option></select>
       <div class="tres">
@@ -369,6 +385,37 @@
 </div>
 
 
+
+<div id="painelRespBalcao">
+  <div class="folha">
+    <h1>Responder denúncia de balcão</h1>
+    <div class="subt">Protocolo <b id="rbProtocolo"></b></div>
+    <div id="rbResumo" style="font-size:13.5px; line-height:1.5;"></div>
+    <label for="rbData">Data do atendimento</label>
+    <input type="date" id="rbData">
+    <label for="rbResultado">Resultado</label>
+    <select id="rbResultado">
+      <option value="">Selecione...</option>
+      <option>Constatado</option>
+      <option>Não constatado</option>
+      <option>Orientação</option>
+      <option>Outro</option>
+    </select>
+    <div class="duas">
+      <div><label for="rbReds">Nº REDS</label><input type="text" id="rbReds"></div>
+      <div><label for="rbAi">Nº AI</label><input type="text" id="rbAi"></div>
+    </div>
+    <label for="rbResponsavel">Militar responsável</label>
+    <input type="text" id="rbResponsavel">
+    <label for="rbObs">Observação</label>
+    <textarea id="rbObs"></textarea>
+    <button class="btn" id="btnRbSalvar">Salvar e finalizar</button>
+    <button class="btn sec" id="btnRbReabrir">Reabrir denúncia</button>
+    <button class="btn sec" id="btnRbFechar">Fechar</button>
+    <div class="msg" id="rbMsg"></div>
+    <div class="erro" id="rbErro"></div>
+  </div>
+</div>
 
 <div id="mapa" class="sem-rotulos"></div>
 <div id="dica">Selecione um <b>grupamento</b> no menu lateral<br>para carregar os pontos no mapa.</div>
