@@ -1,0 +1,101 @@
+/* Casca do site único do 4 PEL: login pelo código, navegação entre as
+   páginas (Início, Demandas, Gestão, Denúncia) e o painel de contadores. */
+var p4GestaoIniciada = false;
+
+function p4MostrarLogin(msg) {
+  document.getElementById('p4-topo').style.display = 'none';
+  document.getElementById('p4-nav').style.display = 'none';
+  document.querySelectorAll('.p4-pagina').forEach(function (s) { s.classList.remove('ativa'); });
+  var lg = document.getElementById('p4-login');
+  lg.style.display = 'flex';
+  document.getElementById('p4LoginErro').textContent = msg || '';
+}
+
+function p4SessaoExpirou() {
+  p4SalvarToken('');
+  TOKEN = '';
+  p4MostrarLogin('Sessão expirada. Digite o código de acesso novamente.');
+}
+
+function p4EntrarNoApp() {
+  document.getElementById('p4-login').style.display = 'none';
+  document.getElementById('p4-topo').style.display = 'flex';
+  document.getElementById('p4-nav').style.display = 'flex';
+  mostrarPagina('inicio');
+  carregarPainel();
+}
+
+function mostrarPagina(nome) {
+  document.querySelectorAll('.p4-pagina').forEach(function (s) { s.classList.remove('ativa'); });
+  document.getElementById('pg-' + nome).classList.add('ativa');
+  document.querySelectorAll('#p4-nav button').forEach(function (b) {
+    b.classList.toggle('ativa', b.getAttribute('data-ir') === nome);
+  });
+  if (nome === 'demandas') {
+    if (!window.mapaIniciado) iniciarMapa();
+    else if (window.mapa) setTimeout(function () { mapa.invalidateSize(); }, 150);
+  }
+  if (nome === 'gestao' && !p4GestaoIniciada) {
+    p4GestaoIniciada = true;
+    iniciarGestao();
+  }
+  if (nome === 'balcao') iniciarBalcao();
+}
+
+function carregarPainel() {
+  p4Chamar('getPontos', [P4_TOKEN], function (pontos) {
+    var pend = 0, atend = 0;
+    (pontos || []).forEach(function (p) {
+      if (p.atendido) atend++; else pend++;
+    });
+    document.getElementById('cntMcPend').textContent = pend;
+    document.getElementById('cntMcAtend').textContent = atend;
+  }, function () { /* sem rede: mantém os traços */ });
+  p4Chamar('getBalcao', [P4_TOKEN], function (lista) {
+    document.getElementById('cntBalcao').textContent = (lista || []).length;
+  }, function () {});
+  p4Chamar('getOficiosMapa', [P4_TOKEN, ''], function (lista) {
+    var n = 0;
+    (lista || []).forEach(function (o) { if (o.status === 'A atender') n++; });
+    document.getElementById('cntOficios').textContent = n;
+  }, function () {});
+}
+
+function p4TentarEntrar() {
+  var codigo = document.getElementById('p4Codigo').value;
+  var erro = document.getElementById('p4LoginErro');
+  erro.textContent = '';
+  if (!codigo) { erro.textContent = 'Digite o código.'; return; }
+  p4Chamar('entrarComCodigo', [codigo], function (r) {
+    if (r && r.ok && r.token) {
+      p4SalvarToken(r.token);
+      TOKEN = P4_TOKEN;
+      p4EntrarNoApp();
+    } else {
+      erro.textContent = (r && r.mensagem) || 'Código incorreto.';
+    }
+  }, function (e) { erro.textContent = e.message; });
+}
+
+document.getElementById('btnP4Entrar').addEventListener('click', p4TentarEntrar);
+document.getElementById('p4Codigo').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') p4TentarEntrar();
+});
+document.getElementById('btnSair').addEventListener('click', function () {
+  p4SalvarToken('');
+  TOKEN = '';
+  p4MostrarLogin('');
+});
+document.querySelectorAll('[data-ir]').forEach(function (el) {
+  el.addEventListener('click', function (e) {
+    if (el.tagName === 'A') e.preventDefault();
+    mostrarPagina(el.getAttribute('data-ir'));
+  });
+});
+
+if (P4_TOKEN) {
+  TOKEN = P4_TOKEN;
+  p4EntrarNoApp();
+} else {
+  p4MostrarLogin('');
+}
