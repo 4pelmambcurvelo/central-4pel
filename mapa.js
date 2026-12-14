@@ -676,6 +676,7 @@
           pontos.length + ' pontos na base (4 PEL). Os pontos só aparecem no mapa ao selecionar um grupamento.';
         montarListaGrupamentos();
         montarListaAnos();
+        if (grupSelecionado) desenhar(false);
       })
       .withFailureHandler(function (erro) {
         if (falhaAcesso(erro)) return;
