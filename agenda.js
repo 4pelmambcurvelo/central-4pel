@@ -94,13 +94,20 @@
     }
     var texto = String(it.titulo || '').toUpperCase();
     if (it.descricao) texto += ' — ' + String(it.descricao).toUpperCase();
+    var isoAg = agIsoDeBR(it.data);
     var ok = window.P4_adicionarAoCartao({
       fonte: 'AGENDA', codigo: it.id, municipio: '', endereco: '',
       assunto: it.tipo || '', texto: texto, minutos: 60
-    }, agIsoDeBR(it.data));
-    alert(ok
-      ? 'Compromisso adicionado ao Cartão Programa no dia ' + it.data + '.\nEle fica em Gestão → Cartão Programa, nessa Data.'
-      : 'Esse compromisso já está no Cartão Programa nesse dia.');
+    }, isoAg);
+    if (ok) {
+      var cData = document.getElementById('cData');
+      if (cData && isoAg) cData.value = isoAg;
+      mostrarPagina('gestao');
+      var btnCartao = document.querySelector('.abas button[data-aba="cartao"]');
+      if (btnCartao) btnCartao.click();
+    } else {
+      alert('Esse compromisso já está no Cartão Programa nesse dia.');
+    }
   }
 
   function agendaMudarStatus(id, status) {

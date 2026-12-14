@@ -96,7 +96,15 @@
     if (!item) return;
     if (typeof window.P4_adicionarAoCartao === 'function') {
       var ok = window.P4_adicionarAoCartao(item, iso);
-      alert(ok ? 'Demanda adicionada ao Cartão Programa nesse dia.\nEla fica em Gestão → Cartão Programa, na Data escolhida.' : 'Essa demanda já está no Cartão Programa nesse dia.');
+      if (ok) {
+        var cData = document.getElementById('cData');
+        if (cData) cData.value = iso;
+        mostrarPagina('gestao');
+        var btnCartao = document.querySelector('.abas button[data-aba="cartao"]');
+        if (btnCartao) btnCartao.click();
+      } else {
+        alert('Essa demanda já está no Cartão Programa nesse dia.');
+      }
     } else {
       alert('Não foi possível adicionar agora. Recarregue a página e tente de novo.');
     }
@@ -599,6 +607,7 @@
         try {
           var gj = JSON.parse(texto);
           camadaLimites = L.geoJSON(gj, {
+            interactive: false,
             style: {
               color: '#0d47a1', weight: 2, opacity: 0.9,
               fillColor: '#0d47a1', fillOpacity: 0.05
