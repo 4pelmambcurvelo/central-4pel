@@ -309,8 +309,10 @@
   }
   function mostrarResumoMilitar(m) {
     militarSelecionado = m || null;
-    document.getElementById('btnEditarMilitar').disabled = !m;
+    var be = document.getElementById('btnEditarMilitar');
+    if (be) be.disabled = !m;
     var box = document.getElementById('resumoMilitar');
+    if (!box) return;
     if (!m) { box.innerHTML = ''; return; }
     var ex = m.extras || {};
     var fer = (ex.ferias || []).map(function (f) {
@@ -343,6 +345,7 @@
         efetivoCache = lista || [];
         efetivoDoGp = efetivoCache.filter(function (m) { return m.gp === gp(); });
         var sel = document.getElementById('selMilitar');
+        if (!sel) return;
         sel.innerHTML = '<option value="">Selecione o militar…</option>';
         efetivoDoGp.forEach(function (m, i) {
           var o = document.createElement('option');
@@ -357,11 +360,13 @@
       .withFailureHandler(function (e) { falhaAcesso(e); })
       .getEfetivo(TOKEN, '');
   }
-  document.getElementById('selMilitar').addEventListener('change', function () {
+  var selMil = document.getElementById('selMilitar');
+  if (selMil) selMil.addEventListener('change', function () {
     var i = this.value;
     mostrarResumoMilitar(i === '' ? null : efetivoDoGp[Number(i)]);
   });
-  document.getElementById('btnEditarMilitar').addEventListener('click', function () {
+  var btnEd = document.getElementById('btnEditarMilitar');
+  if (btnEd) btnEd.addEventListener('click', function () {
     if (militarSelecionado) abrirMilitar(militarSelecionado);
   });
   /* ----- ficha: listas dinâmicas (TPB/APCAF/PSOPM, credenciamentos, cursos, férias) ----- */
