@@ -135,24 +135,32 @@
   }
   document.getElementById('btnFecharMenu').addEventListener('click', fecharMenu);
   btnMenu.addEventListener('click', abrirMenu);
-  if (window.innerWidth < 700) fecharMenu(); else abrirMenu();
+  if (window.innerWidth < 900) fecharMenu(); else abrirMenu();
 
   function montarListaGrupamentos() {
     var div = document.getElementById('listaGrupamentos');
     div.innerHTML = '';
     var cont = {};
     pontos.forEach(function (p) { cont[p.grupamento] = (cont[p.grupamento] || 0) + 1; });
-
-    function item(nome, valor, qtd) {
-      var b = document.createElement('button');
-      b.className = 'gp-item' + (grupSelecionado === valor ? ' ativo' : '');
-      b.innerHTML = '<span>' + esc(nome) + '</span><span class="qtd">' +
-                    (dadosProntos ? qtd : '...') + '</span>';
-      b.addEventListener('click', function () { selecionarGrupamento(valor, true); });
-      div.appendChild(b);
+    var sel = document.createElement('select');
+    sel.id = 'selGpMapa';
+    function opcao(nome, valor, qtd) {
+      var o = document.createElement('option');
+      o.value = valor;
+      o.textContent = nome + ' (' + (dadosProntos ? qtd : '...') + ')';
+      sel.appendChild(o);
     }
-    item('Todos os grupamentos', 'TODOS', pontos.length);
-    GRUPAMENTOS.forEach(function (g) { item(g, g, cont[g] || 0); });
+    if (!grupSelecionado) {
+      var ph = document.createElement('option');
+      ph.value = ''; ph.textContent = 'Selecione o grupamento...';
+      ph.disabled = true; ph.selected = true;
+      sel.appendChild(ph);
+    }
+    opcao('Todos os grupamentos', 'TODOS', pontos.length);
+    GRUPAMENTOS.forEach(function (g) { opcao(g, g, cont[g] || 0); });
+    if (grupSelecionado) sel.value = grupSelecionado;
+    sel.addEventListener('change', function () { if (sel.value) selecionarGrupamento(sel.value, true); });
+    div.appendChild(sel);
   }
 
   function selecionarGrupamento(valor, ajustarMapa) {
@@ -160,7 +168,7 @@
     montarListaGrupamentos();
     desenhar(ajustarMapa);
     document.getElementById('dica').style.display = 'none';
-    if (window.innerWidth < 700) fecharMenu();
+    if (window.innerWidth < 900) fecharMenu();
   }
 
   /* ------------------------------ anos ------------------------------ */
@@ -573,7 +581,82 @@
           });
           div.appendChild(btn);
     });
+    desenharPainelBalcao();
   }
+
+  /* --------------------- painel de denúncias de balcão --------------------- */
+  var painelBalcaoAberto = false;
+  function abrirPainelBalcao() {
+    painelBalcaoAberto = true;
+    document.getElementById('painelBalcao').style.display = 'block';
+    desenharPainelBalcao();
+  }
+  function desenharPainelBalcao() {
+    if (!painelBalcaoAberto) return;
+    var filtro = document.getElementById('bcFiltroStatus').value;
+    var doGp = balcaoItens.filter(function (b) {
+      return !grupSelecionado || grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
+    });
+    var itens = doGp.filter(function (b) { return !filtro || (b.status || 'Recebida') === filtro; });
+    document.getElementById('bcGpNome').textContent = grupSelecionado ? grupSelecionado : 'Todos';
+    var rec = doGp.filter(function (b) { return b.status !== 'Atendida'; }).length;
+    document.getElementById('bcContadores').innerHTML =
+      '<div class="contador-box"><b>' + doGp.length + '</b>Total</div>' +
+      '<div class="contador-box"><b>' + rec + '</b>Recebidas (a atender)</div>' +
+      '<div class="contador-box"><b>' + (doGp.length - rec) + '</b>Atendidas</div>';
+    var div = document.getElementById('listaBalcaoPainel');
+    div.innerHTML = '';
+    if (!itens.length) {
+      div.innerHTML = '<p style="color:#777;font-size:13.5px;">Nenhuma denúncia neste filtro.</p>';
+      return;
+    }
+    itens.forEach(function (b) {
+      var at = b.status === 'Atendida';
+      var el = document.createElement('div');
+      el.className = 'bc-item';
+      var h = '<div class="cab"><span class="proto">' + esc(b.protocolo) + '</span>' +
+        '<span class="chip' + (at ? ' at' : '') + '">' + esc(b.status || 'Recebida') + '</span></div>';
+      h += '<div>' + esc(b.assunto || '') + ' · ' + esc(b.municipio || '') + ' · GP ' + esc(b.gp || '') + '</div>';
+      h += '<div>Recebida em ' + esc(b.data || '') + '</div>';
+      if (b.endereco) h += '<div>Local: ' + esc(b.endereco) + (b.localOrigem === 'SEDE' ? ' <i>(pino na sede do GP)</i>' : '') + '</div>';
+      if (b.denunciado) h += '<div>Denunciado: ' + esc(b.denunciado) + '</div>';
+      if (b.sintese) h += '<div>Síntese: ' + esc(b.sintese) + '</div>';
+      if (at) {
+        h += '<div>Atendimento: ' + esc(b.dataAtendimento || '') + (b.resultado ? ' — ' + esc(b.resultado) : '') + '</div>';
+        if (b.reds) h += '<div>REDS: ' + esc(b.reds) + '</div>';
+        if (b.responsavelAtend) h += '<div>Responsável: ' + esc(b.responsavelAtend) + '</div>';
+      }
+      el.innerHTML = h;
+      var acoes = document.createElement('div');
+      acoes.className = 'acoes';
+      if (b.pdf) {
+        var a = document.createElement('a');
+        a.href = b.pdf; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF';
+        acoes.appendChild(a);
+      }
+      var btnR = document.createElement('button');
+      btnR.textContent = 'Responder / ver atendimento';
+      btnR.addEventListener('click', function () { abrirRespostaBalcao(b.protocolo); });
+      acoes.appendChild(btnR);
+      if (!at) {
+        var btnC = document.createElement('button');
+        btnC.className = 'sec'; btnC.textContent = 'Adicionar ao cartão programa';
+        btnC.addEventListener('click', function () { adicionarCartaoDoMapa('BALCAO:' + b.protocolo); });
+        acoes.appendChild(btnC);
+      }
+      el.appendChild(acoes);
+      div.appendChild(el);
+    });
+  }
+  document.getElementById('linkPainelBalcao').addEventListener('click', function (e) {
+    e.preventDefault();
+    abrirPainelBalcao();
+  });
+  document.getElementById('btnFecharBalcao').addEventListener('click', function () {
+    painelBalcaoAberto = false;
+    document.getElementById('painelBalcao').style.display = 'none';
+  });
+  document.getElementById('bcFiltroStatus').addEventListener('change', desenharPainelBalcao);
 
   /* ------------------------- carregamento ------------------------- */
 
