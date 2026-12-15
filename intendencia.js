@@ -73,7 +73,7 @@
   function cardItem(i, modo) {
     var s = est(i.pat);
     var h = '<div class="item" style="cursor:default"><b>' + esc(i.desc) + '</b>' +
-      (i.cat !== 'GERAL' ? ' <span class="sub" style="color:#1b5e20;font-weight:bold">' + i.cat + '</span>' : '') +
+      (i.cat !== 'GERAL' ? ' <span class="sub" style="color:#373435;font-weight:bold">' + i.cat + '</span>' : '') +
       ' <span class="sub">[' + (s.local === 'FIXO' ? 'Fixo: ' + esc(s.militar) : LOCAIS[s.local]) + ']</span>' +
       '<br><span class="sub">Patrimônio ' + i.pat + (i.serie ? ' · Série ' + esc(i.serie) : '') +
       ((i.marca || i.modelo) ? ' · ' + esc((i.marca + ' ' + i.modelo).trim()) : '') +
@@ -179,9 +179,9 @@
       var milOpts = '<option value="">— sem cautela —</option>' + INT_EFETIVO.map(function (m) {
         return '<option value="' + esc(m[0]) + '"' + (ct.militar === m[0] ? ' selected' : '') + '>' + esc(m[0]) + '</option>';
       }).join('');
-      h += '<div class="item" style="cursor:default"><b>' + esc(ct.nome) + '</b> <span class="sub" style="color:#1b5e20;font-weight:bold">' +
+      h += '<div class="item" style="cursor:default"><b>' + esc(ct.nome) + '</b> <span class="sub" style="color:#373435;font-weight:bold">' +
         esc(ct.tipo.toUpperCase()) + '</span> <span class="sub">[' + LOCAIS[ct.local] + ']</span>' +
-        (ct.militar ? ' <span class="sub" style="color:#1b5e20;font-weight:bold">Cautela: ' + esc(ct.militar) + '</span>' : '') +
+        (ct.militar ? ' <span class="sub" style="color:#373435;font-weight:bold">Cautela: ' + esc(ct.militar) + '</span>' : '') +
         '<br><span class="sub">Material controlado cadastrado manualmente · Quantidade: <b>' + ct.qtd + '</b></span>' +
         '<div class="fx-linha"><input type="number" min="0" value="' + ct.qtd + '" data-int-cqtd="' + ct.id + '" style="max-width:90px">' +
         '<select data-int-clocal="' + ct.id + '">' + locOpts + '</select>' +
@@ -317,8 +317,8 @@
     abertos.forEach(function (e) {
       var atras = e.prazoISO && e.prazoISO < hoje;
       h += '<div class="item" style="cursor:default"><b>' + esc(e.desc) + '</b>' +
-        (e.tipo === 'DRONE' ? ' <span class="sub" style="color:#1b5e20;font-weight:bold">DRONE</span>' : '') +
-        (atras ? ' <span style="color:#b71c1c;font-weight:bold">DEVOLUÇÃO ATRASADA</span>' : ' <span class="sub">[EM ABERTO]</span>') +
+        (e.tipo === 'DRONE' ? ' <span class="sub" style="color:#373435;font-weight:bold">DRONE</span>' : '') +
+        (atras ? ' <span style="color:#B3261E;font-weight:bold">DEVOLUÇÃO ATRASADA</span>' : ' <span class="sub">[EM ABERTO]</span>') +
         '<br><span class="sub">Patrimônio ' + (e.pat || '—') + ' · Qtd ' + e.qtd + ' · Com <b>' + esc(e.recebe) +
         '</b> · Saiu em ' + e.data + ' · Devolver até ' + e.prazo + (e.finalidade ? ' · ' + esc(e.finalidade) : '') + '</span>' +
         '<div class="fx-linha"><input type="text" placeholder="Obs. da devolução (opcional)" data-int-eobs="' + e.id + '">' +

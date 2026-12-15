@@ -118,7 +118,7 @@
     var h = '<span class="quando">' + esc(quando) + '</span>' +
       '<span class="tipo">' + esc(it.tipo) + '</span>' +
       (it.gp ? '<span class="tipo">GP ' + esc(it.gp) + '</span>' : '') +
-      (atrasado ? '<span class="tipo" style="background:#ffebee;color:#b71c1c">ATRASADO</span>' : '') +
+      (atrasado ? '<span class="tipo" style="background:#ffebee;color:#B3261E">ATRASADO</span>' : '') +
       '<h4>' + esc(it.titulo) + '</h4>';
     if (it.descricao) h += '<p>' + esc(it.descricao) + '</p>';
     h += '<p><b>Status:</b> ' + esc(it.status) + '</p>';

@@ -1,6 +1,6 @@
 
   var COR_PENDENTE = '#d32f2f';
-  var COR_ATENDIDO = '#2e7d32';
+  var COR_ATENDIDO = '#2E7A4F';
   var GRUPAMENTOS = ['Curvelo', 'Buenópolis', 'Três Marias', 'São Romão', 'Pirapora'];
 
   /* --------------------- acesso (código / e-mail) --------------------- */
@@ -775,7 +775,7 @@
           if (lat !== null && lng !== null) {
             var m = L.circleMarker([lat, lng], {
               radius: 7, color: '#ffffff', weight: 1.5,
-              fillColor: b.status === 'Atendida' ? '#2e7d32' : '#6a1b9a',
+              fillColor: b.status === 'Atendida' ? '#2E7A4F' : '#6a1b9a',
               fillOpacity: origem === 'SEDE' ? 0.65 : 0.9,
               dashArray: origem === 'SEDE' ? '4 3' : null
             });
@@ -818,10 +818,18 @@
     var itens = doGp.filter(function (b) { return !filtro || (b.status || 'Recebida') === filtro; });
     document.getElementById('bcGpNome').textContent = grupSelecionado ? grupSelecionado : 'Todos';
     var rec = doGp.filter(function (b) { return b.status !== 'Atendida'; }).length;
-    document.getElementById('bcContadores').innerHTML =
-      '<div class="contador-box"><b>' + doGp.length + '</b>Total</div>' +
-      '<div class="contador-box"><b>' + rec + '</b>Recebidas (a atender)</div>' +
-      '<div class="contador-box"><b>' + (doGp.length - rec) + '</b>Atendidas</div>';
+    var bcCont = document.getElementById('bcContadores');
+    bcCont.className = 'kpis';
+    bcCont.innerHTML =
+      '<div class="contador-box kpi" data-filtro=""><b>' + doGp.length + '</b><span>Total</span></div>' +
+      '<div class="contador-box kpi k-warn" data-filtro="Recebida"><b>' + rec + '</b><span>Recebidas (a atender)</span></div>' +
+      '<div class="contador-box kpi k-ok" data-filtro="Atendida"><b>' + (doGp.length - rec) + '</b><span>Atendidas</span></div>';
+    bcCont.querySelectorAll('[data-filtro]').forEach(function (k) {
+      k.addEventListener('click', function () {
+        document.getElementById('bcFiltroStatus').value = k.getAttribute('data-filtro');
+        desenharPainelBalcao();
+      });
+    });
     var div = document.getElementById('listaBalcaoPainel');
     div.innerHTML = '';
     if (!itens.length) {
@@ -833,7 +841,7 @@
       var el = document.createElement('div');
       el.className = 'bc-item';
       var h = '<div class="cab"><span class="proto">' + esc(b.protocolo) + '</span>' +
-        '<span class="chip' + (at ? ' at' : '') + '">' + esc(b.status || 'Recebida') + '</span></div>';
+        '<span class="pill ' + (at ? 'ok' : 'warn') + '">' + esc((b.status || 'Recebida').toUpperCase()) + '</span></div>';
       h += '<div>' + esc(b.assunto || '') + ' · ' + esc(b.municipio || '') + ' · GP ' + esc(b.gp || '') + '</div>';
       h += '<div>Recebida em ' + esc(b.data || '') + '</div>';
       if (b.endereco) h += '<div>Local: ' + esc(b.endereco) + (b.localOrigem === 'SEDE' ? ' <i>(pino na sede do GP)</i>' : '') + '</div>';
@@ -1089,7 +1097,7 @@
       }
       var m = L.circleMarker([lat, lng], {
         radius: 7, color: '#ffffff', weight: 1.5,
-        fillColor: o.status === 'Concluído' ? '#2e7d32' : '#1565c0',
+        fillColor: o.status === 'Concluído' ? '#2E7A4F' : '#1565c0',
         fillOpacity: aprox ? 0.65 : 0.9,
         dashArray: aprox ? '4 3' : null
       });
@@ -1128,22 +1136,47 @@
   document.getElementById('btnFecharMpPj').addEventListener('click', function () {
     document.getElementById('painelMpPj').style.display = 'none';
   });
+  function pillOficio_(o) {
+    if (o.status === 'Concluído') return { cls: 'ok', txt: 'CONCLUÍDO' };
+    var p = String(o.prazo || '').split('/');
+    if (p.length === 3) {
+      var venc = new Date(+p[2], +p[1] - 1, +p[0]);
+      var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      var dias = Math.round((venc - hoje) / 86400000);
+      if (dias < 0) return { cls: 'late', txt: 'EM ATRASO HÁ ' + (-dias) + 'd' };
+      if (dias === 0) return { cls: 'warn', txt: 'VENCE HOJE' };
+      if (dias <= 10) return { cls: 'warn', txt: 'VENCE EM ' + dias + 'd' };
+      return { cls: 'info', txt: 'NO PRAZO · ' + dias + 'd' };
+    }
+    return { cls: 'neutro', txt: String(o.status || 'A atender').toUpperCase() };
+  }
   function carregarOficiosMapa() {
     var div = document.getElementById('listaOficiosMapa');
     div.innerHTML = '<span style="color:#777; font-size:13px;">Carregando...</span>';
     google.script.run
       .withSuccessHandler(function (lista) {
+        lista = lista || [];
+        var atras = lista.filter(function (o) { return pillOficio_(o).cls === 'late'; }).length;
+        var pend = lista.filter(function (o) { return o.status !== 'Concluído'; }).length;
+        var conc = lista.length - pend;
+        document.getElementById('mpKpis').innerHTML =
+          '<div class="kpi"><b>' + lista.length + '</b><span>Total de ofícios</span></div>' +
+          '<div class="kpi k-warn"><b>' + pend + '</b><span>A atender / em andamento</span></div>' +
+          '<div class="kpi k-late"><b>' + atras + '</b><span>Em atraso</span></div>' +
+          '<div class="kpi k-ok"><b>' + conc + '</b><span>Concluídos</span></div>';
         var status = document.getElementById('mpFiltroStatus').value;
         div.innerHTML = '';
-        var itens = (lista || []).filter(function (o) { return !status || o.status === status; });
+        var itens = lista.filter(function (o) { return !status || o.status === status; });
         if (!itens.length) {
           div.innerHTML = '<span style="color:#777; font-size:13px;">Nenhum ofício neste grupamento/status.</span>';
           return;
         }
         itens.forEach(function (o) {
+          var pl = pillOficio_(o);
           var b = document.createElement('div');
           b.className = 'oficio-item';
-          b.innerHTML = '<b>' + esc(o.orgao) + ' ' + esc(o.numero) + '</b> · ' + esc(o.status) +
+          b.innerHTML = '<b>' + esc(o.orgao) + ' ' + esc(o.numero) + '</b> ' +
+            '<span class="pill ' + pl.cls + '">' + pl.txt + '</span>' +
             '<br><span class="sub2">Entrada: ' + esc(o.dataEntrada) +
             (o.prazo ? ' · Prazo: ' + esc(o.prazo) : '') + ' · ' + esc(o.sintese) + '</span>' +
             (o.anexo ? '<br><a href="' + esc(o.anexo) + '" target="_blank" rel="noopener">📁 Abrir pasta do ofício</a>' : '');
@@ -1156,7 +1189,7 @@
       })
       .withFailureHandler(function (erro) {
         if (falhaAcesso(erro)) return;
-        div.innerHTML = '<span style="color:#b71c1c; font-size:13px;">Erro ao carregar: ' + esc(erro.message) + '</span>';
+        div.innerHTML = '<span style="color:#B3261E; font-size:13px;">Erro ao carregar: ' + esc(erro.message) + '</span>';
       })
       .getOficiosMapa(TOKEN, gpOficiosMapa());
   }

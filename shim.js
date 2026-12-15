@@ -48,7 +48,7 @@ function p4Toast(texto, ok) {
       'display:flex;align-items:center;gap:9px;padding:11px 18px 11px 12px;border-radius:10px;' +
       'color:#fff;font:600 15px/1.25 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.35);opacity:0;pointer-events:none;max-width:92vw;}' +
-      '#p4-toast.ok{background:#2e7d32;}#p4-toast.erro{background:#b71c1c;}' +
+      '#p4-toast.ok{background:#2E7A4F;}#p4-toast.erro{background:#B3261E;}' +
       '#p4-toast .p4-ic{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);' +
       'display:flex;align-items:center;justify-content:center;font-size:15px;}' +
       '#p4-toast.mostrar{animation:p4entrar .35s ease-out forwards;}' +

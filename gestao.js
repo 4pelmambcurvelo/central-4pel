@@ -26,7 +26,7 @@
   }
   function fmtSaldo(v) {
     v = Number(v) || 0;
-    var cor = v > 0 ? '#2e7d32' : (v < 0 ? '#b71c1c' : 'inherit');
+    var cor = v > 0 ? '#2E7A4F' : (v < 0 ? '#B3261E' : 'inherit');
     var sinal = v > 0 ? '+' : '';
     return '<span style="color:' + cor + ';font-weight:bold;">' + sinal + fmtNum(v) + '</span>';
   }
@@ -392,7 +392,7 @@
           if (v.kmProximaRev) {
             var faltam = v.kmProximaRev - (v.odoAtual || 0);
             if (faltam <= 0) {
-              h += '<br><span style="color:#b71c1c;font-weight:bold;">⚠ REVISÃO VENCIDA</span>';
+              h += '<br><span style="color:#B3261E;font-weight:bold;">⚠ REVISÃO VENCIDA</span>';
             } else if (faltam <= 1000) {
               h += '<br><span style="color:#e65100;font-weight:bold;">Faltam ' + fmtKm(faltam) + ' km para a revisão</span>';
             } else {
