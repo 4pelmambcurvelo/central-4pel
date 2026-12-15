@@ -470,6 +470,68 @@
     else mapa.removeLayer(camadaMpPj);
   });
 
+  /* --------------- camadas extras: rodovias e localidades rurais --------------- */
+  mapa.createPane('paneVias');
+  mapa.getPane('paneVias').style.zIndex = 350;
+  mapa.createPane('paneLoc');
+  mapa.getPane('paneLoc').style.zIndex = 380;
+  var camadaRodovias = L.layerGroup();
+  var camadaLocalidades = L.layerGroup();
+  var rodoviasCarregadas = false, localidadesCarregadas = false;
+  var marcadoresLocalidades = [];
+  function estiloRodovia(f) {
+    var h = f.properties.h;
+    if (h === 'motorway' || h === 'trunk') return { color: '#c62828', weight: 3, opacity: 0.85 };
+    if (h === 'primary') return { color: '#ef6c00', weight: 2.4, opacity: 0.85 };
+    return { color: '#f9a825', weight: 1.7, opacity: 0.8 };
+  }
+  function carregarRodovias() {
+    if (rodoviasCarregadas) return;
+    rodoviasCarregadas = true;
+    fetch('rodovias.geojson').then(function (r) { return r.json(); }).then(function (gj) {
+      L.geoJSON(gj, { pane: 'paneVias', style: estiloRodovia,
+        onEachFeature: function (f, l) {
+          var pr = f.properties || {};
+          var rot = ((pr.r || '') + ' ' + (pr.n || '')).trim();
+          if (rot) l.bindTooltip(rot, { sticky: true });
+        } }).addTo(camadaRodovias);
+    }).catch(function () { rodoviasCarregadas = false; });
+  }
+  function aplicarRotulosLocalidades() {
+    var perm = mapa.getZoom() >= 12;
+    marcadoresLocalidades.forEach(function (m) {
+      m.unbindTooltip();
+      if (m._nomeLoc) m.bindTooltip(m._nomeLoc, { permanent: perm, direction: 'top',
+        offset: [0, -4], className: 'rot-localidade' });
+    });
+  }
+  function carregarLocalidades() {
+    if (localidadesCarregadas) return;
+    localidadesCarregadas = true;
+    fetch('localidades.geojson').then(function (r) { return r.json(); }).then(function (gj) {
+      gj.features.forEach(function (f) {
+        var c = f.geometry.coordinates;
+        var m = L.circleMarker([c[1], c[0]], { pane: 'paneLoc', radius: 3.5,
+          color: '#4a148c', weight: 1, fillColor: '#ab47bc', fillOpacity: 0.9 });
+        m._nomeLoc = f.properties.n || '';
+        m.addTo(camadaLocalidades);
+        marcadoresLocalidades.push(m);
+      });
+      aplicarRotulosLocalidades();
+    }).catch(function () { localidadesCarregadas = false; });
+  }
+  mapa.on('zoomend', function () {
+    if (mapa.hasLayer(camadaLocalidades)) aplicarRotulosLocalidades();
+  });
+  document.getElementById('chkRodovias').addEventListener('change', function () {
+    if (this.checked) { carregarRodovias(); camadaRodovias.addTo(mapa); }
+    else mapa.removeLayer(camadaRodovias);
+  });
+  document.getElementById('chkLocalidades').addEventListener('change', function () {
+    if (this.checked) { carregarLocalidades(); camadaLocalidades.addTo(mapa); }
+    else mapa.removeLayer(camadaLocalidades);
+  });
+
   /* --------------- painel do responsável (solicitações + código) --------------- */
 
 
