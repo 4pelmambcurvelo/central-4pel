@@ -113,6 +113,7 @@
     document.getElementById('modalDataCartao').style.display = 'none';
   });
   var camadaPoligonal = L.layerGroup().addTo(mapa);
+  var camadaPoligonalEnviada = L.layerGroup().addTo(mapa);
   var camadaLimites = null;
   var camadaNomes = L.layerGroup();
   var pontos = [];          // todos os pontos recebidos
@@ -302,6 +303,120 @@
     }
   }
 
+  /* ---------------- poligonal enviada (KML/KMZ) ---------------- */
+  var poliContexto = null;
+
+  function htmlPoligonalEnviada() {
+    return '<div class="poligonal-env" id="poligonal-env" style="margin-top:7px">' +
+      '<span class="carregando-docs">Carregando poligonal enviada...</span></div>';
+  }
+
+  function inputPoligonal_() {
+    var inp = document.getElementById('arquivo-poligonal-global');
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file';
+      inp.id = 'arquivo-poligonal-global';
+      inp.accept = '.kml,.kmz';
+      inp.style.display = 'none';
+      inp.addEventListener('change', enviarArquivoPoligonal_);
+      document.body.appendChild(inp);
+    }
+    return inp;
+  }
+
+  window.enviarPoligonalClique = function () { inputPoligonal_().click(); };
+
+  window.removerPoligonalClique = function () {
+    if (!poliContexto) return;
+    if (!confirm('Remover a poligonal enviada desta demanda? (O arquivo continua guardado no Drive.)')) return;
+    google.script.run
+      .withSuccessHandler(function () {
+        carregarPoligonalEnviada(poliContexto.tipo, poliContexto.chave, poliContexto.gp);
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        alert('Não foi possível remover: ' + String((erro && erro.message) || erro));
+      })
+      .removerPoligonalEnviada(TOKEN, poliContexto.tipo, poliContexto.chave);
+  };
+
+  function carregarPoligonalEnviada(tipo, chave, gp) {
+    poliContexto = { tipo: tipo, chave: String(chave), gp: gp || '' };
+    var alvo = document.getElementById('poligonal-env');
+    if (!alvo) return;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        var el = document.getElementById('poligonal-env');
+        if (!el) return;
+        camadaPoligonalEnviada.clearLayers();
+        if (r && r.tem) {
+          if (r.coords && r.coords.length === 2) {
+            L.polyline(r.coords, { color: '#ef6c00', weight: 3, opacity: 1 }).addTo(camadaPoligonalEnviada);
+          } else if (r.coords && r.coords.length > 2) {
+            L.polygon(r.coords, { color: '#ef6c00', weight: 2.5, opacity: 1, fillColor: '#ef6c00', fillOpacity: 0.18 }).addTo(camadaPoligonalEnviada);
+          }
+          el.innerHTML = '<b>Poligonal enviada:</b> ' + esc(r.data || '') +
+            (r.autor ? ' por ' + esc(r.autor) : '') + ' (contorno laranja)<br>' +
+            '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Baixar arquivo</a> · ' +
+            '<a href="#" onclick="enviarPoligonalClique();return false;">Substituir</a> · ' +
+            '<a href="#" onclick="removerPoligonalClique();return false;">Remover</a>';
+        } else {
+          el.innerHTML = '<b>Poligonal enviada:</b> nenhuma.<br>' +
+            '<button class="acao" onclick="enviarPoligonalClique()">Enviar poligonal (KML/KMZ)</button>';
+        }
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        var el = document.getElementById('poligonal-env');
+        if (el) el.innerHTML = '<b>Poligonal enviada:</b> erro ao consultar.';
+      })
+      .getPoligonalEnviada(TOKEN, tipo, String(chave));
+  }
+
+  function enviarArquivoPoligonal_(ev) {
+    var arq = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!arq || !poliContexto) return;
+    if (!/\.(kml|kmz)$/i.test(arq.name)) { alert('Envie um arquivo .kml ou .kmz.'); return; }
+    if (arq.size > 5 * 1024 * 1024) { alert('Arquivo muito grande (máx. 5 MB).'); return; }
+    var el = document.getElementById('poligonal-env');
+    if (el) el.innerHTML = '<b>Poligonal:</b> enviando ' + esc(arq.name) + '...';
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var base64 = String(leitor.result || '').split(',')[1] || '';
+      fetch(P4_API, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ fn: 'enviarPoligonal', token: TOKEN,
+          tipo: poliContexto.tipo, chave: poliContexto.chave, gp: poliContexto.gp,
+          nome: arq.name, base64: base64 })
+      }).then(function () { aguardarPoligonal_(arq.name, 0); },
+              function () { aguardarPoligonal_(arq.name, 0); });
+    };
+    leitor.readAsDataURL(arq);
+  }
+
+  function aguardarPoligonal_(nome, tent) {
+    if (!poliContexto) return;
+    if (tent > 10) {
+      var el = document.getElementById('poligonal-env');
+      if (el) el.innerHTML = '<b>Poligonal:</b> o envio não confirmou. Feche e reabra o cartão para conferir.';
+      return;
+    }
+    var ctx = poliContexto;
+    setTimeout(function () {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (r && r.tem && r.nome === nome) {
+            carregarPoligonalEnviada(ctx.tipo, ctx.chave, ctx.gp);
+          } else aguardarPoligonal_(nome, tent + 1);
+        })
+        .withFailureHandler(function () { aguardarPoligonal_(nome, tent + 1); })
+        .getPoligonalEnviada(TOKEN, ctx.tipo, ctx.chave);
+    }, 3000);
+  }
+
   /* ------------------------------ popup ------------------------------ */
 
   function htmlPopup(p) {
@@ -325,7 +440,7 @@
            p.lat + ',' + p.lng + '" target="_blank" rel="noopener"><b>Traçar rota até o ponto</b></a></div>' +
            (p.atendido ? '' : '<button class="acao" onclick="adicionarCartaoDoMapa(\'MC:' + esc(p.geocod) + '\')">Adicionar ao cartão programa</button>') +
            '<div class="docs" id="docs-' + esc(p.geocod) + '">' +
-           '<span class="carregando-docs">Carregando espelho e poligonal...</span></div></div>';
+           '<span class="carregando-docs">Carregando espelho e poligonal...</span></div>' + htmlPoligonalEnviada() + '</div>';
   }
 
   function poligonosDoKml(kml) {
@@ -348,6 +463,7 @@
   function carregarDocs(p) {
     var alvo = document.getElementById('docs-' + p.geocod);
     if (!alvo) return;
+    carregarPoligonalEnviada('MC', p.geocod, p.grupamento);
     var htmlEspelhos = null, htmlPoligonal = null;
 
     function montar() {
@@ -412,9 +528,11 @@
   mapa.on('popupopen', function (e) {
     var m = e.popup._source;
     if (m && m._ponto) carregarDocs(m._ponto);
+    else if (m && m._demanda) carregarPoligonalEnviada(m._demanda.tipo, m._demanda.chave, m._demanda.gp);
   });
   mapa.on('popupclose', function () {
     camadaPoligonal.clearLayers();
+    camadaPoligonalEnviada.clearLayers();
   });
 
   /* ------------------------------ busca ------------------------------ */
@@ -604,6 +722,7 @@
     if (b.status !== 'Atendida') {
       h += ' <button class="acao" onclick="adicionarCartaoDoMapa(\'BALCAO:' + esc(b.protocolo) + '\')">Adicionar ao cartão programa</button>';
     }
+    h += htmlPoligonalEnviada();
     h += '</div>';
     return h;
   }
@@ -661,6 +780,7 @@
               dashArray: origem === 'SEDE' ? '4 3' : null
             });
             m.bindPopup(htmlPopupBalcao(b, lat, lng, origem), { maxWidth: 320 });
+            m._demanda = { tipo: 'BALCAO', chave: b.protocolo, gp: b.gp };
             m.addTo(camadaBalcao);
             marcadoresBalcao[b.protocolo] = m;
           }
@@ -943,6 +1063,7 @@
     if (o.status !== 'Concluído') {
       h += ' <button class="acao" onclick="adicionarCartaoDoMapa(\'OFICIO:' + o.linha + '\')">Adicionar ao cartão programa</button>';
     }
+    h += htmlPoligonalEnviada();
     h += '</div>';
     return h;
   }
@@ -973,6 +1094,7 @@
         dashArray: aprox ? '4 3' : null
       });
       m.bindPopup(htmlPopupOficio(o, lat, lng, aprox), { maxWidth: 320 });
+      m._demanda = { tipo: 'OFICIO', chave: String(o.linha), gp: o.gp };
       m.addTo(camadaMpPj);
     });
   }

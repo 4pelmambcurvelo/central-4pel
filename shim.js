@@ -29,6 +29,7 @@ var P4_SALVAMENTOS = {
   setStatusAgenda: 'Agenda atualizada',
   salvarOficioMapa: 'Ofício salvo',
   responderBalcao: 'Resposta da denúncia registrada',
+  removerPoligonalEnviada: 'Poligonal removida',
   registrarDenuncia: 'Denúncia registrada com sucesso',
   registrarUsoViatura: 'Uso da viatura registrado',
   importarOficiosAgora: 'Importação de ofícios concluída'
