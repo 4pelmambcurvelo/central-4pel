@@ -53,6 +53,166 @@
     carregarViaturas();
   }
 
+  /* ---------------- escala diária e relatório ---------------- */
+  function dataBRdeISO_(iso) {
+    var p = String(iso || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '';
+  }
+
+  function enviarPdfEscala_(tipo, arquivo, dados, aoConfirmar) {
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var base64 = String(leitor.result || '').split(',')[1] || '';
+      var corpo = { fn: 'enviarEscala', token: TOKEN, tipo: tipo, gp: gp(), nome: arquivo.name, base64: base64 };
+      Object.keys(dados).forEach(function (k) { corpo[k] = dados[k]; });
+      fetch(P4_API, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(corpo) })
+        .then(function () { aoConfirmar(); }, function () { aoConfirmar(); });
+    };
+    leitor.readAsDataURL(arquivo);
+  }
+
+  function carregarEscalaDia() {
+    var campo = document.getElementById('escData');
+    if (!campo) return;
+    if (!campo.value) campo.value = new Date().toISOString().slice(0, 10);
+    var view = document.getElementById('escDiaView');
+    view.innerHTML = '<span class="sub">Carregando...</span>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        var e = r && r.escala;
+        if (!e) { view.innerHTML = '<div class="item"><b>Sem escala enviada para este dia.</b></div>'; return; }
+        var h = '<div class="item"><b>Escala de ' + esc(e.data) + '</b> · ' + esc(e.nome) + '<br>' +
+          '<span class="sub">Enviada em ' + esc(e.enviadoEm) + (e.autor ? ' por ' + esc(e.autor) : '') + '</span><br>' +
+          '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">Abrir PDF</a></div>';
+        if (e.resumo) {
+          (e.resumo.blocos || []).forEach(function (b) {
+            h += '<div class="item"><b>Turno ' + esc(b.turno) + '</b> (' + b.horas + 'h)';
+            (b.equipes || []).forEach(function (eq) {
+              h += '<br><b>' + esc(eq.nome) + '</b>' + (eq.viatura ? ' · Viatura ' + esc(eq.viatura) : '') + '<br>' +
+                (eq.militares || []).map(function (m) {
+                  return esc(m.matricula) + ' — ' + esc(m.nome) + (m.funcao ? ' (' + esc(m.funcao) + ')' : '');
+                }).join('<br>');
+            });
+            h += '</div>';
+          });
+          h += '<div class="item"><b>Horas no dia (' + (e.resumo.totalMilitares || 0) + ' militares):</b><br>' +
+            (e.resumo.militares || []).map(function (m) {
+              return esc(m.nome) + ' — <b>' + m.horas + 'h</b>';
+            }).join('<br>') + '</div>';
+        }
+        view.innerHTML = h;
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        view.innerHTML = '<div class="item">Erro ao carregar a escala.</div>';
+      })
+      .getEscalaDia(TOKEN, dataBRdeISO_(campo.value), gp());
+  }
+
+  function aguardarEscala_(nome, tent) {
+    if (tent > 15) { document.getElementById('msgEscala').textContent = 'O envio não confirmou. Toque em "Ver o dia" para conferir.'; return; }
+    setTimeout(function () {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (r && r.escala && r.escala.nome === nome) {
+            document.getElementById('msgEscala').textContent = 'Escala salva e lida.';
+            carregarEscalaDia();
+          } else aguardarEscala_(nome, tent + 1);
+        })
+        .withFailureHandler(function () { aguardarEscala_(nome, tent + 1); })
+        .getEscalaDia(TOKEN, dataBRdeISO_(document.getElementById('escData').value), gp());
+    }, 3000);
+  }
+
+  function carregarRelatorios() {
+    var div = document.getElementById('relLista');
+    if (!div) return;
+    google.script.run
+      .withSuccessHandler(function (lista) {
+        if (!lista || !lista.length) { div.innerHTML = '<div class="item">Nenhum relatório enviado.</div>'; return; }
+        div.innerHTML = '';
+        lista.forEach(function (r) {
+          var d = document.createElement('div');
+          d.className = 'item';
+          d.innerHTML = '<b>Relatório ' + esc(r.periodo) + '</b> · ' + esc(r.nome) + '<br>' +
+            '<span class="sub">Enviado em ' + esc(r.enviadoEm) + (r.autor ? ' por ' + esc(r.autor) : '') + '</span><br>';
+          var b = document.createElement('button');
+          b.className = 'btn';
+          b.textContent = 'Auditar';
+          b.addEventListener('click', function () { auditarRelatorioUi_(r.id); });
+          var a = document.createElement('a');
+          a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF';
+          d.appendChild(b);
+          d.appendChild(document.createTextNode(' '));
+          d.appendChild(a);
+          div.appendChild(d);
+        });
+      })
+      .withFailureHandler(function (erro) { falhaAcesso(erro); })
+      .getRelatorios(TOKEN, gp());
+  }
+
+  function aguardarRelatorio_(nome, tent) {
+    if (tent > 15) { document.getElementById('msgRelatorio').textContent = 'O envio não confirmou. Atualize a lista em instantes.'; return; }
+    setTimeout(function () {
+      google.script.run
+        .withSuccessHandler(function (lista) {
+          var achou = (lista || []).some(function (r) { return r.nome === nome; });
+          if (achou) {
+            document.getElementById('msgRelatorio').textContent = 'Relatório salvo e lido.';
+            carregarRelatorios();
+          } else aguardarRelatorio_(nome, tent + 1);
+        })
+        .withFailureHandler(function () { aguardarRelatorio_(nome, tent + 1); })
+        .getRelatorios(TOKEN, gp());
+    }, 3000);
+  }
+
+  function auditarRelatorioUi_(idRel) {
+    var div = document.getElementById('relAuditoria');
+    div.innerHTML = '<div class="item">Auditando...</div>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        var h = '<div class="item"><b>Auditoria — ' + esc(r.periodo) + '</b><br>' +
+          'Dias com escala enviada: ' + r.diasComEscala +
+          ' · Militares no relatório: ' + r.militaresRelatorio +
+          ' · Militares nas escalas: ' + r.militaresEscalas + '<br>';
+        if (r.diasSemEscala && r.diasSemEscala.length) h += '<b>Dias sem escala enviada:</b> ' + r.diasSemEscala.map(esc).join(', ') + '<br>';
+        if (r.horasRelatorio && r.horasRelatorio.length) h += '<b>Horas do relatório:</b><br>' + r.horasRelatorio.map(function (x) { return esc(x.nome || x.matricula) + ' — ' + x.horas + 'h'; }).join('<br>') + '<br>';
+        if (r.horasEscalas && r.horasEscalas.length) h += '<b>Horas somadas das escalas:</b><br>' + r.horasEscalas.map(function (x) { return esc(x.nome || x.matricula) + ' — ' + x.horas + 'h'; }).join('<br>') + '<br>';
+        if (r.divergencias && r.divergencias.length) h += '<b>Divergências:</b><br>' + r.divergencias.map(esc).join('<br>');
+        else if (!(r.diasSemEscala || []).length) h += '<b>Sem divergências.</b>';
+        div.innerHTML = h + '</div>';
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        div.innerHTML = '<div class="item">Erro na auditoria: ' + esc(String((erro && erro.message) || erro)) + '</div>';
+      })
+      .auditarRelatorio(TOKEN, idRel);
+  }
+
+  document.getElementById('btnVerEscala').addEventListener('click', carregarEscalaDia);
+  document.getElementById('btnEnviarEscala').addEventListener('click', function () {
+    var arq = document.getElementById('escArquivo').files[0];
+    var iso = document.getElementById('escData').value;
+    var msg = document.getElementById('msgEscala');
+    if (!iso) { msg.textContent = 'Escolha a data da escala.'; return; }
+    if (!arq) { msg.textContent = 'Escolha o PDF da escala.'; return; }
+    if (arq.size > 8 * 1024 * 1024) { msg.textContent = 'Arquivo muito grande (máx. 8 MB).'; return; }
+    msg.textContent = 'Enviando e lendo o PDF...';
+    enviarPdfEscala_('ESCALA', arq, { data: dataBRdeISO_(iso) }, function () { aguardarEscala_(arq.name, 0); });
+  });
+  document.getElementById('btnEnviarRelatorio').addEventListener('click', function () {
+    var arq = document.getElementById('relArquivo').files[0];
+    var ini = document.getElementById('relIni').value, fim = document.getElementById('relFim').value;
+    var msg = document.getElementById('msgRelatorio');
+    if (!ini || !fim) { msg.textContent = 'Informe o período do relatório.'; return; }
+    if (!arq) { msg.textContent = 'Escolha o PDF do relatório.'; return; }
+    if (arq.size > 8 * 1024 * 1024) { msg.textContent = 'Arquivo muito grande (máx. 8 MB).'; return; }
+    msg.textContent = 'Enviando e lendo o PDF...';
+    enviarPdfEscala_('RELATORIO', arq, { periodoInicio: dataBRdeISO_(ini), periodoFim: dataBRdeISO_(fim) }, function () { aguardarRelatorio_(arq.name, 0); });
+  });
+
   /* ---------------- navegação ---------------- */
   document.querySelectorAll('.abas button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -62,6 +222,7 @@
       document.getElementById('aba-' + b.getAttribute('data-aba')).classList.add('ativa');
       var aba = b.getAttribute('data-aba');
       if (aba === 'viaturas') carregarViaturas();
+      if (aba === 'escala') { carregarEscalaDia(); carregarRelatorios(); }
       if (aba === 'efetivo') carregarEfetivo(function () {});
       if (aba === 'cartao') prepararCartao();
     });
@@ -70,6 +231,8 @@
     GP = this.value;
     carregarHoras();
     carregarViaturas();
+    carregarEscalaDia();
+    carregarRelatorios();
     carregarEfetivo(function () {});
     prepararCartao();
   });

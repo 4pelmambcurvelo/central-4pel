@@ -568,6 +568,7 @@
     <button data-aba="viaturas">Viaturas</button>
     <button data-aba="horas">Carga Horária</button>
     <button data-aba="cartao">Cartão Programa</button>
+    <button data-aba="escala">Escala Diária</button>
   </div>
 
   <div class="painel">
@@ -609,6 +610,30 @@
         <button class="btn sec" id="btnFecharDia">Fechar</button>
         <div class="erro" id="erroDia"></div>
       </div>
+    </div>
+
+
+    <!-- ============ ESCALA DIÁRIA ============ -->
+    <div class="aba" id="aba-escala">
+      <h3 style="margin-top:0">Escala diária (PDF do SIDS)</h3>
+      <div class="duas">
+        <div><label for="escData">Data da escala</label><input type="date" id="escData"></div>
+        <div><label for="escArquivo">PDF da escala do dia</label><input type="file" id="escArquivo" accept=".pdf"></div>
+      </div>
+      <button class="btn" id="btnEnviarEscala">Enviar escala</button>
+      <button class="btn sec" id="btnVerEscala">Ver o dia</button>
+      <div class="msg" id="msgEscala"></div>
+      <div id="escDiaView"></div>
+      <h3>Relatório do período (auditoria)</h3>
+      <div class="tres">
+        <div><label for="relIni">Início do período</label><input type="date" id="relIni"></div>
+        <div><label for="relFim">Fim do período</label><input type="date" id="relFim"></div>
+        <div><label for="relArquivo">PDF do relatório</label><input type="file" id="relArquivo" accept=".pdf"></div>
+      </div>
+      <button class="btn" id="btnEnviarRelatorio">Enviar relatório</button>
+      <div class="msg" id="msgRelatorio"></div>
+      <div id="relLista"></div>
+      <div id="relAuditoria"></div>
     </div>
 
     <!-- ============ VIATURAS ============ -->
@@ -898,7 +923,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=6"></script>
 <script src="mapa.js?v=9"></script>
-<script src="gestao.js?v=5"></script>
+<script src="gestao.js?v=6"></script>
 <script src="balcao.js?v=5"></script>
 <script src="agenda.js?v=5"></script>
 <script src="app.js?v=6"></script>
