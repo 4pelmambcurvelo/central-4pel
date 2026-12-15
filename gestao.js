@@ -501,16 +501,12 @@
       if (e.data) prox.push('PSOPM ' + e.ano + ' em ' + fmtDataBR_(e.data));
     });
     if (prox.length) h += '<br><span class="sub">' + esc(prox.join('  ·  ')) + '</span>';
-    var chaveMil = String(m.matricula || '').replace(/\D/g, '');
-    var fx = (window.INT_FIXOS || {})[chaveMil];
-    if (fx && fx.length) {
-      h += '<br><span><b>Armamento fixo:</b> ' + esc(fx.join('  ·  ')) + '</span>';
-    }
-    var ca = (window.INT_CAUTELAS || {})[chaveMil];
-    if (ca && ca.length) {
-      h += '<br><span><b>Munição / cautela:</b> ' + esc(ca.join('  ·  ')) + '</span>';
-    }
+    h += '<span id="fichaFixos"></span><span id="fichaCautelas"></span>';
     box.innerHTML = h + '</div>';
+    if (window.p4EquipamentosDaFicha) {
+      p4EquipamentosDaFicha(String(m.matricula || '').replace(/\D/g, ''),
+        document.getElementById('fichaFixos'), document.getElementById('fichaCautelas'));
+    }
   }
   function carregarEfetivo(depois) {
     google.script.run

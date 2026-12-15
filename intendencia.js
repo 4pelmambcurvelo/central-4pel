@@ -4,8 +4,15 @@
 (function () {
   var LOCAIS = { COFRE: 'Cofre', INT42: 'Intendência 42', SALA: 'Sala GP', DEPOSITO: 'Depósito', SRAI: 'SRAI', FIXO: 'Armamento fixo' };
   var LOCAIS_FISICOS = ['COFRE', 'INT42', 'SALA', 'DEPOSITO', 'SRAI'];
+  /* A base de itens NAO fica mais no site: vem da API (getIntendencia,
+     so administrador). INT_EFETIVO e so rotulo->matricula do 1 GP. */
+  var INT_DB = [];
+  var INT_EFETIVO = [["Ten Fillipe", "1584812"], ["1º Sgt Gilberto", "1056522"], ["1º Sgt Sabino", "1147339"], ["2º Sgt Ferreira", "1508852"], ["2º Sgt Lima", "1543545"], ["2º Sgt Lucas Alves", "1304344"], ["2º Sgt Emerson", "1302827"], ["3º Sgt Adonis", "1357573"], ["3º Sgt Cássio", "1459098"], ["3º Sgt Arthur", "1466598"], ["3º Sgt Bárbara", "1465566"], ["3º Sgt Melo", "1484153"], ["Sd Matheus", "1790583"], ["3º Sgt Raimundo", "1469055"]];
   var POR_PAT = {};
-  INT_DB.forEach(function (i) { POR_PAT[i.pat] = i; });
+  function aplicarBase_() {
+    POR_PAT = {};
+    INT_DB.forEach(function (i) { POR_PAT[i.pat] = i; });
+  }
   var MAT_POR_ROTULO = {};
   INT_EFETIVO.forEach(function (m) { MAT_POR_ROTULO[m[0]] = m[1]; });
   var estado = null; // {itens:{pat:{local,militar,visivel}}, controlados:[], emprestimos:[]}
@@ -56,17 +63,43 @@
     window.INT_FIXOS = f;
     window.INT_CAUTELAS = c;
   }
+  function carregarEstado_(cb, erroCb) {
+    if (carregado) { if (cb) cb(); return; }
+    run('getIntendencia', [], function (r) {
+      estado = r || { itens: {}, controlados: [], emprestimos: [] };
+      INT_DB = (r && r.base) || [];
+      aplicarBase_();
+      carregado = true;
+      montarFixos();
+      if (cb) cb();
+    }, erroCb || function () {});
+  }
   window.carregarIntendencia = function () {
     if (carregado) { renderTudo(); return; }
     document.getElementById('intLista').innerHTML = '<div class="item">Carregando a intendência...</div>';
-    run('getIntendencia', [], function (r) {
-      estado = r || { itens: {}, controlados: [], emprestimos: [] };
-      carregado = true;
-      montarFixos();
-      renderTudo();
-    }, function () {
+    carregarEstado_(function () { renderTudo(); }, function () {
       document.getElementById('intLista').innerHTML = '<div class="item">Erro ao carregar a intendência.</div>';
     });
+  };
+  /* Ficha do militar: admin ve os equipamentos de qualquer militar (via
+     Intendencia); login comum so os DELE (via getMeusEquipamentos). */
+  window.p4EquipamentosDaFicha = function (matricula, elF, elC) {
+    function por(el, titulo, lista) {
+      if (el) el.innerHTML = (lista && lista.length)
+        ? '<br><span><b>' + titulo + '</b> ' + lista.map(esc).join('  ·  ') + '</span>' : '';
+    }
+    var u = window.P4_USER;
+    if (u && u.admin) {
+      carregarEstado_(function () {
+        por(elF, 'Armamento fixo:', (window.INT_FIXOS || {})[matricula]);
+        por(elC, 'Munição / cautela:', (window.INT_CAUTELAS || {})[matricula]);
+      });
+    } else if (u && String(u.matricula || '').replace(/\D/g, '') === matricula) {
+      run('getMeusEquipamentos', [], function (r) {
+        por(elF, 'Armamento fixo:', r && r.fixos);
+        por(elC, 'Munição / cautela:', r && r.cautelas);
+      }, function () {});
+    }
   };
 
   /* ---------------- itens ---------------- */
