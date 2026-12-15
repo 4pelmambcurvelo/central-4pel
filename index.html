@@ -563,7 +563,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <option>Atendida</option>
     </select>
     <div id="listaBalcaoPainel" style="margin-top:6px;"></div>
-    <a class="btn" href="https://docs.google.com/spreadsheets/d/1Zqssnk_3Q1OxDOxecgUMixu-HVEcIGL7y8P6R0ONCUI/edit" target="_blank" rel="noopener">Abrir planilha de controle</a>
+    <button class="btn" id="btnCsvBalcao">Exportar CSV do grupamento</button>
     <button class="btn sec" id="btnFecharBalcao">Fechar painel</button>
   </div>
 </div>
@@ -773,7 +773,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     <!-- ============ VIATURAS ============ -->
     <div class="aba" id="aba-viaturas">
       <div id="listaViaturas"></div>
-      <div class="editor">
+      <div class="editor" id="editorViatura">
         <h3 id="vtrTitulo">Nova viatura</h3>
         <div class="tres">
           <div><label for="vtrPrefixo">Prefixo</label><input type="text" id="vtrPrefixo"></div>
@@ -1056,12 +1056,12 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=8"></script>
-<script src="mapa.js?v=10"></script>
+<script src="mapa.js?v=11"></script>
 <script src="gestao.js?v=9"></script>
 <script src="intendencia-db.js?v=1"></script>
 <script src="intendencia.js?v=3"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -23,6 +23,44 @@ function p4EntrarNoApp() {
   document.getElementById('p4-nav').style.display = 'flex';
   mostrarPagina('inicio');
   carregarPainel();
+  p4Identidade();
+}
+
+/* Trava de nível de acesso (estilo Sala de Apoio): login pessoal comum
+   fica travado no próprio GP e não vê as funções de administrador
+   (cadastrar militar/viatura e a Intendência). */
+function p4Identidade() {
+  p4Chamar('quemSouEu', [P4_TOKEN], function (r) {
+    if (!r) return;
+    window.P4_USER = r;
+    window.P4_TRAVA_GP = (!r.admin && r.gp) ? r.gp : null;
+    p4AplicarTrava();
+  }, function () {});
+}
+function p4AplicarTrava() {
+  var u = window.P4_USER;
+  if (!u) return;
+  if (window.P4_TRAVA_GP) {
+    var sel = document.getElementById('selGp');
+    if (sel) { sel.value = window.P4_TRAVA_GP; sel.disabled = true; }
+    if (window.p4AplicarTravaMapa) p4AplicarTravaMapa();
+  }
+  if (!u.admin) {
+    var bn = document.getElementById('btnNovoMilitar');
+    if (bn) bn.style.display = 'none';
+    var ev = document.getElementById('editorViatura');
+    if (ev) ev.style.display = 'none';
+    document.querySelectorAll('[data-aba="intendencia"]').forEach(function (b) { b.style.display = 'none'; });
+    var abaInt = document.getElementById('aba-intendencia');
+    if (abaInt && abaInt.classList.contains('ativa')) {
+      abaInt.classList.remove('ativa');
+      var abaEf = document.getElementById('aba-efetivo');
+      if (abaEf) abaEf.classList.add('ativa');
+      document.querySelectorAll('.abas button').forEach(function (b) {
+        b.classList.toggle('ativa', b.getAttribute('data-aba') === 'efetivo');
+      });
+    }
+  }
 }
 
 function mostrarPagina(nome) {

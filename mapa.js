@@ -139,6 +139,8 @@
   if (window.innerWidth < 900) fecharMenu(); else abrirMenu();
 
   function montarListaGrupamentos() {
+    var trava = window.P4_TRAVA_GP || null;
+    if (trava) grupSelecionado = trava;
     var div = document.getElementById('listaGrupamentos');
     div.innerHTML = '';
     var cont = {};
@@ -151,18 +153,26 @@
       o.textContent = nome + ' (' + (dadosProntos ? qtd : '...') + ')';
       sel.appendChild(o);
     }
-    if (!grupSelecionado) {
-      var ph = document.createElement('option');
-      ph.value = ''; ph.textContent = 'Selecione o grupamento...';
-      ph.disabled = true; ph.selected = true;
-      sel.appendChild(ph);
+    if (!trava) {
+      if (!grupSelecionado) {
+        var ph = document.createElement('option');
+        ph.value = ''; ph.textContent = 'Selecione o grupamento...';
+        ph.disabled = true; ph.selected = true;
+        sel.appendChild(ph);
+      }
+      opcao('Todos os grupamentos', 'TODOS', pontos.length);
     }
-    opcao('Todos os grupamentos', 'TODOS', pontos.length);
-    GRUPAMENTOS.forEach(function (g) { opcao(g, g, cont[g] || 0); });
+    GRUPAMENTOS.forEach(function (g) { if (!trava || g === trava) opcao(g, g, cont[g] || 0); });
     if (grupSelecionado) sel.value = grupSelecionado;
+    if (trava) sel.disabled = true;
     sel.addEventListener('change', function () { if (sel.value) selecionarGrupamento(sel.value, true); });
     div.appendChild(sel);
   }
+  window.p4AplicarTravaMapa = function () {
+    if (!window.P4_TRAVA_GP) return;
+    if (grupSelecionado !== window.P4_TRAVA_GP) selecionarGrupamento(window.P4_TRAVA_GP, false);
+    else montarListaGrupamentos();
+  };
 
   function selecionarGrupamento(valor, ajustarMapa) {
     grupSelecionado = valor;
@@ -874,6 +884,23 @@
       div.appendChild(el);
     });
   }
+  document.getElementById('btnCsvBalcao').addEventListener('click', function () {
+    var itens = balcaoItens.filter(function (b) {
+      return !grupSelecionado || grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
+    });
+    function cel(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    var linhas = [['Protocolo', 'Data', 'Assunto', 'Município', 'GP', 'Endereço', 'Denunciado', 'Síntese', 'Status', 'Data atendimento', 'Resultado', 'REDS', 'AI', 'Responsável']];
+    itens.forEach(function (b) {
+      linhas.push([b.protocolo, b.data, b.assunto, b.municipio, b.gp, b.endereco, b.denunciado,
+        b.sintese, b.status || 'Recebida', b.dataAtendimento, b.resultado, b.reds, b.ai, b.responsavelAtend]);
+    });
+    var csv = '﻿' + linhas.map(function (l) { return l.map(cel).join(';'); }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'denuncias-balcao-' + (grupSelecionado && grupSelecionado !== 'TODOS' ? grupSelecionado : 'todos') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
   document.getElementById('linkPainelBalcao').addEventListener('click', function (e) {
     e.preventDefault();
     abrirPainelBalcao();
