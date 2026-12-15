@@ -569,6 +569,7 @@
     <button data-aba="horas">Carga Horária</button>
     <button data-aba="cartao">Cartão Programa</button>
     <button data-aba="escala">Escala Diária</button>
+    <button data-aba="intendencia">Intendência</button>
   </div>
 
   <div class="painel">
@@ -612,6 +613,97 @@
       </div>
     </div>
 
+
+    <!-- ============ INTENDÊNCIA ============ -->
+    <div class="aba" id="aba-intendencia">
+      <h3 style="margin-top:0">Intendência — 1 GP Curvelo</h3>
+      <div style="margin-bottom:10px">
+        <button class="btn" data-isub="itens">Itens</button>
+        <button class="btn sec" data-isub="controlados">Material controlado</button>
+        <button class="btn sec" data-isub="recibos">Recibos</button>
+        <button class="btn sec" data-isub="relatorios">Relatórios</button>
+      </div>
+
+      <div id="int-pag-itens">
+        <div class="editor">
+          <h3>Adicionar item pelo nº de patrimônio</h3>
+          <div class="duas">
+            <div><label for="intPatBusca">Nº de patrimônio (base: Mapa Carga de 14/12/2026 + planilha)</label><input type="text" id="intPatBusca" inputmode="numeric" placeholder="Ex.: 25895591"></div>
+            <div><label>&nbsp;</label><button class="btn" id="intBtnBuscar">Buscar</button></div>
+          </div>
+          <div id="intCand"></div>
+        </div>
+        <div id="intChips" style="margin:10px 0"></div>
+        <div id="intFiltros" style="margin-bottom:8px"></div>
+        <input type="search" id="intBusca" placeholder="Filtrar nos itens já adicionados...">
+        <div id="intLista"></div>
+      </div>
+
+      <div id="int-pag-controlados" style="display:none">
+        <div class="editor">
+          <h3>Cadastrar material controlado sem patrimônio</h3>
+          <label for="intCNome">Nome / descrição</label><input type="text" id="intCNome" placeholder="Ex.: Munição .40 S&W — caixa">
+          <div class="tres">
+            <div><label for="intCTipo">Tipo</label><select id="intCTipo"><option>Munição</option><option>Bastão</option><option>Arma de impulso elétrico</option><option>Espargidor</option><option>Granada</option><option>Outro controlado</option></select></div>
+            <div><label for="intCQtd">Quantidade</label><input type="number" id="intCQtd" min="0" value="0"></div>
+            <div><label for="intCLocal">Local</label><select id="intCLocal"></select></div>
+          </div>
+          <button class="btn" id="intBtnAddCtrl">Cadastrar</button>
+        </div>
+        <div id="intChipsCtrl" style="margin:10px 0"></div>
+        <div id="intListaCtrl"></div>
+      </div>
+
+      <div id="int-pag-recibos" style="display:none">
+        <div class="editor">
+          <h3>Novo recibo de empréstimo</h3>
+          <label for="intRTipo">Tipo de recibo</label>
+          <select id="intRTipo"><option value="GENERICO">Genérico — material</option><option value="DRONE">Drone (RPA)</option></select>
+          <label for="intRPat">Material — buscar pelo nº de patrimônio</label>
+          <div class="duas">
+            <div><input type="text" id="intRPat" inputmode="numeric" placeholder="Nº de patrimônio"></div>
+            <div><button class="btn" id="intBtnRBuscar">Buscar</button></div>
+          </div>
+          <div id="intRAchado" style="margin-top:6px"></div>
+          <label for="intRCtrl">Ou material controlado cadastrado</label><select id="intRCtrl"><option value="">— nenhum —</option></select>
+          <div class="tres">
+            <div><label for="intRQtd">Quantidade</label><input type="number" id="intRQtd" min="1" value="1"></div>
+            <div><label for="intRData">Data do empréstimo</label><input type="date" id="intRData"></div>
+            <div><label for="intRPrazo">Devolução prevista</label><input type="date" id="intRPrazo"></div>
+          </div>
+          <div class="duas">
+            <div><label for="intRRecebe">Recebido por (quem pega o material)</label><select id="intRRecebe"></select></div>
+            <div><label for="intREntrega">Entregue por</label><select id="intREntrega"></select></div>
+          </div>
+          <label for="intRFinalidade">Finalidade / operação</label><input type="text" id="intRFinalidade" placeholder="Ex.: Operação Piracema — Três Marias">
+          <div id="intDroneCampos" style="display:none">
+            <div class="tres">
+              <div><label for="intRBat">Baterias (qtd)</label><input type="number" id="intRBat" min="0" value="2"></div>
+              <div><label for="intRHel">Hélices reserva (qtd)</label><input type="number" id="intRHel" min="0" value="0"></div>
+              <div><label for="intRCart">Cartões de memória (qtd)</label><input type="number" id="intRCart" min="0" value="1"></div>
+            </div>
+            <label for="intRLocalVoo">Local do voo / área da operação</label><input type="text" id="intRLocalVoo" placeholder="Ex.: Represa de Três Marias">
+          </div>
+          <label for="intRObs">Observações (editável)</label><textarea id="intRObs" style="min-height:56px"></textarea>
+          <button class="btn" id="intBtnRecibo">Gerar recibo</button>
+        </div>
+        <div id="intChipsEmp" style="margin:10px 0"></div>
+        <div id="intEmp"></div>
+      </div>
+
+      <div id="int-pag-relatorios" style="display:none">
+        <div class="editor">
+          <h3>Dados dos relatórios</h3>
+          <div class="duas">
+            <div><label for="intRelData">Data</label><input type="date" id="intRelData"></div>
+            <div><label for="intRelAssina">Quem assina o relatório</label><select id="intRelAssina"></select></div>
+          </div>
+          <label for="intRelObs">Observações (opcional)</label><input type="text" id="intRelObs" placeholder="Ex.: Material entregue para guarda durante a operação">
+          <button class="btn" id="intBtnRel42">Relatório — Intendência 42</button>
+          <button class="btn" id="intBtnRelCofre">Relatório — Cofre</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ============ ESCALA DIÁRIA ============ -->
     <div class="aba" id="aba-escala">
@@ -921,9 +1013,11 @@
 </nav>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="shim.js?v=6"></script>
+<script src="shim.js?v=7"></script>
 <script src="mapa.js?v=9"></script>
-<script src="gestao.js?v=6"></script>
+<script src="gestao.js?v=7"></script>
+<script src="intendencia-db.js?v=1"></script>
+<script src="intendencia.js?v=1"></script>
 <script src="balcao.js?v=5"></script>
 <script src="agenda.js?v=5"></script>
 <script src="app.js?v=6"></script>

@@ -223,6 +223,7 @@
       var aba = b.getAttribute('data-aba');
       if (aba === 'viaturas') carregarViaturas();
       if (aba === 'escala') { carregarEscalaDia(); carregarRelatorios(); }
+      if (aba === 'intendencia' && window.carregarIntendencia) carregarIntendencia();
       if (aba === 'efetivo') carregarEfetivo(function () {});
       if (aba === 'cartao') prepararCartao();
     });
@@ -500,6 +501,10 @@
       if (e.data) prox.push('PSOPM ' + e.ano + ' em ' + fmtDataBR_(e.data));
     });
     if (prox.length) h += '<br><span class="sub">' + esc(prox.join('  ·  ')) + '</span>';
+    var fx = (window.INT_FIXOS || {})[String(m.matricula || '').replace(/\D/g, '')];
+    if (fx && fx.length) {
+      h += '<br><span><b>Armamento fixo:</b> ' + esc(fx.join('  ·  ')) + '</span>';
+    }
     box.innerHTML = h + '</div>';
   }
   function carregarEfetivo(depois) {

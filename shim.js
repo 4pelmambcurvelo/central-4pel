@@ -32,6 +32,11 @@ var P4_SALVAMENTOS = {
   removerPoligonalEnviada: 'Poligonal removida',
   registrarDenuncia: 'Denúncia registrada com sucesso',
   registrarUsoViatura: 'Uso da viatura registrado',
+  salvarIntItem: 'Item da intendência salvo',
+  salvarIntControlado: 'Material controlado salvo',
+  removerIntControlado: 'Material controlado removido',
+  registrarIntEmprestimo: 'Empréstimo registrado',
+  baixarIntEmprestimo: 'Devolução registrada (baixa)',
   importarOficiosAgora: 'Importação de ofícios concluída'
 };
 function p4Toast(texto, ok) {
