@@ -150,6 +150,14 @@ document.getElementById('linkCpf').addEventListener('click', function (e) {
 document.getElementById('linkVoltarLogin').addEventListener('click', function (e) {
   e.preventDefault(); p4MostrarBlocoLogin('cpf');
 });
+document.getElementById('btnVoltarMapa').addEventListener('click', function () {
+  var p = document.getElementById('painelMpPj');
+  if (p) p.style.display = 'none';
+  var pb = document.getElementById('painelBalcao');
+  if (pb) pb.style.display = 'none';
+  mostrarPagina('demandas');
+  window.scrollTo(0, 0);
+});
 document.getElementById('btnSair').addEventListener('click', function () {
   p4SalvarToken('');
   try { localStorage.removeItem('p4_login_tipo'); } catch (e) {}

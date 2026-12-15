@@ -11,7 +11,8 @@
   #p4-topo { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #1b5e20; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; z-index: 1500; }
   #p4-topo .titulo { font-weight: bold; font-size: 16px; }
   #p4-topo .sub { font-size: 11px; opacity: .85; font-weight: normal; }
-  #btnSair { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  #btnSair, #btnVoltarMapa { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  #btnVoltarMapa { margin-right: 8px; font-weight: bold; }
   #p4-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: #fff; border-top: 1px solid #cfd8cf; display: flex; z-index: 1500; }
   #p4-nav button { flex: 1; background: none; border: none; font-size: 12px; color: #555; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   #p4-nav button .ico { font-size: 20px; }
@@ -305,7 +306,7 @@
 
 <div id="p4-topo" style="display:none">
   <div><span class="titulo">Sistemas 4 PEL</span> <span class="sub">2ª Cia PM MAMB</span></div>
-  <button id="btnSair">Sair</button>
+  <div><button id="btnVoltarMapa">&#8592; Voltar ao mapa</button><button id="btnSair">Sair</button></div>
 </div>
 
 <section id="pg-inicio" class="p4-pagina">
@@ -900,6 +901,6 @@
 <script src="gestao.js?v=5"></script>
 <script src="balcao.js?v=5"></script>
 <script src="agenda.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
