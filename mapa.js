@@ -532,6 +532,39 @@
     else mapa.removeLayer(camadaLocalidades);
   });
 
+  /* --------------- camada CAR (WMS oficial do SICAR) --------------- */
+  mapa.createPane('paneCar');
+  mapa.getPane('paneCar').style.zIndex = 340;
+  var camadaCar = L.tileLayer.wms('https://geoserver.car.gov.br/geoserver/sicar/wms', {
+    layers: 'sicar:sicar_imoveis_mg', format: 'image/png', transparent: true,
+    version: '1.3.0', pane: 'paneCar', opacity: 0.85,
+    attribution: 'CAR: SICAR/SFB'
+  });
+  document.getElementById('chkCar').addEventListener('change', function () {
+    if (this.checked) camadaCar.addTo(mapa);
+    else mapa.removeLayer(camadaCar);
+  });
+  mapa.on('click', function (e) {
+    if (!mapa.hasLayer(camadaCar)) return;
+    var p3857 = L.CRS.EPSG3857.project(e.latlng);
+    var d = 60; // ~60 m em volta do clique
+    var bbox = [p3857.x - d, p3857.y - d, p3857.x + d, p3857.y + d].join(',');
+    var url = 'https://geoserver.car.gov.br/geoserver/sicar/wms?service=WMS&version=1.3.0' +
+      '&request=GetFeatureInfo&layers=sicar:sicar_imoveis_mg&query_layers=sicar:sicar_imoveis_mg' +
+      '&crs=EPSG:3857&bbox=' + bbox + '&width=101&height=101&i=50&j=50' +
+      '&info_format=application/json&feature_count=1';
+    fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
+      if (!gj.features || !gj.features.length) return;
+      var pr = gj.features[0].properties || {};
+      var linhas = ['<b>Imóvel rural (CAR)</b>'];
+      if (pr.cod_imovel) linhas.push('Código: ' + pr.cod_imovel);
+      if (pr.nom_municipio || pr.municipio) linhas.push('Município: ' + (pr.nom_municipio || pr.municipio));
+      if (pr.num_area) linhas.push('Área: ' + Number(pr.num_area).toLocaleString('pt-BR') + ' ha');
+      if (pr.situacao || pr.status) linhas.push('Situação: ' + (pr.situacao || pr.status));
+      L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
+    }).catch(function () {});
+  });
+
   /* --------------- painel do responsável (solicitações + código) --------------- */
 
 
