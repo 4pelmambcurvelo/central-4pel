@@ -35,15 +35,26 @@
     run('salvarIntItem', [pat, s.local, s.militar, s.visivel], function () { montarFixos(); });
   }
   function montarFixos() {
-    var f = {};
+    var f = {}, c = {};
     INT_DB.forEach(function (i) {
       var s = est(i.pat);
       if (s.militar && MAT_POR_ROTULO[s.militar]) {
         var mat = MAT_POR_ROTULO[s.militar];
-        (f[mat] = f[mat] || []).push(i.desc + ' · Pat ' + i.pat + (i.serie ? ' · Série ' + i.serie : ''));
+        var txt = i.desc + ' · Pat ' + i.pat + (i.serie ? ' · Série ' + i.serie : '');
+        if (i.cat === 'ARMAMENTO') (f[mat] = f[mat] || []).push(txt);
+        else if (i.cat === 'CONTROLADO') (c[mat] = c[mat] || []).push(txt);
       }
     });
+    if (estado) {
+      estado.controlados.forEach(function (ct) {
+        if (ct.militar && MAT_POR_ROTULO[ct.militar]) {
+          var mat = MAT_POR_ROTULO[ct.militar];
+          (c[mat] = c[mat] || []).push(ct.nome + ' (' + ct.tipo + ') — ' + ct.qtd + ' un');
+        }
+      });
+    }
     window.INT_FIXOS = f;
+    window.INT_CAUTELAS = c;
   }
   window.carregarIntendencia = function () {
     if (carregado) { renderTudo(); return; }
@@ -77,7 +88,7 @@
         return '<option value="' + esc(m[0]) + '"' + (s.militar === m[0] ? ' selected' : '') + '>' + esc(m[0]) + '</option>';
       }).join('');
       h += '<div class="fx-linha"><select data-int-local="' + i.pat + '">' + locOpts + '</select>' +
-        (i.cat === 'ARMAMENTO' ? '<select data-int-mil="' + i.pat + '">' + milOpts + '</select>' : '') +
+        ((i.cat === 'ARMAMENTO' || i.cat === 'CONTROLADO') ? '<select data-int-mil="' + i.pat + '">' + milOpts + '</select>' : '') +
         '<button class="btn sec" data-int-rem="' + i.pat + '">Ocultar</button></div>';
     }
     return h + '</div>';
@@ -165,11 +176,16 @@
       var locOpts = LOCAIS_FISICOS.map(function (l) {
         return '<option value="' + l + '"' + (ct.local === l ? ' selected' : '') + '>' + LOCAIS[l] + '</option>';
       }).join('');
+      var milOpts = '<option value="">— sem cautela —</option>' + INT_EFETIVO.map(function (m) {
+        return '<option value="' + esc(m[0]) + '"' + (ct.militar === m[0] ? ' selected' : '') + '>' + esc(m[0]) + '</option>';
+      }).join('');
       h += '<div class="item" style="cursor:default"><b>' + esc(ct.nome) + '</b> <span class="sub" style="color:#1b5e20;font-weight:bold">' +
         esc(ct.tipo.toUpperCase()) + '</span> <span class="sub">[' + LOCAIS[ct.local] + ']</span>' +
+        (ct.militar ? ' <span class="sub" style="color:#1b5e20;font-weight:bold">Cautela: ' + esc(ct.militar) + '</span>' : '') +
         '<br><span class="sub">Material controlado cadastrado manualmente · Quantidade: <b>' + ct.qtd + '</b></span>' +
         '<div class="fx-linha"><input type="number" min="0" value="' + ct.qtd + '" data-int-cqtd="' + ct.id + '" style="max-width:90px">' +
         '<select data-int-clocal="' + ct.id + '">' + locOpts + '</select>' +
+        '<select data-int-cmil="' + ct.id + '">' + milOpts + '</select>' +
         '<button class="btn sec" data-int-crem="' + ct.id + '">Remover</button></div></div>';
     });
     var el = document.getElementById('intListaCtrl');
@@ -177,7 +193,7 @@
     el.querySelectorAll('[data-int-cqtd]').forEach(function (inp) {
       inp.addEventListener('change', function () {
         var ct = estado.controlados.filter(function (x) { return x.id === inp.getAttribute('data-int-cqtd'); })[0];
-        if (ct) { ct.qtd = +inp.value || 0; run('salvarIntControlado', [ct], function () {}); }
+        if (ct) { ct.qtd = +inp.value || 0; run('salvarIntControlado', [ct], function () { montarFixos(); }); }
       });
     });
     el.querySelectorAll('[data-int-clocal]').forEach(function (s) {
@@ -186,11 +202,18 @@
         if (ct) { ct.local = s.value; run('salvarIntControlado', [ct], function () { renderTudo(); }); }
       });
     });
+    el.querySelectorAll('[data-int-cmil]').forEach(function (s) {
+      s.addEventListener('change', function () {
+        var ct = estado.controlados.filter(function (x) { return x.id === s.getAttribute('data-int-cmil'); })[0];
+        if (ct) { ct.militar = s.value; run('salvarIntControlado', [ct], function () { montarFixos(); renderTudo(); }); }
+      });
+    });
     el.querySelectorAll('[data-int-crem]').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-int-crem');
         run('removerIntControlado', [id], function () {
           estado.controlados = estado.controlados.filter(function (x) { return x.id !== id; });
+          montarFixos();
           renderTudo();
         });
       });
@@ -384,6 +407,7 @@
     document.getElementById('intCLocal').innerHTML = LOCAIS_FISICOS.map(function (l) {
       return '<option value="' + l + '">' + LOCAIS[l] + '</option>';
     }).join('');
+    document.getElementById('intCMilitar').innerHTML = '<option value="">— ninguém (só no local) —</option>' + opts;
     var hoje = new Date().toISOString().slice(0, 10);
     document.getElementById('intRData').value = hoje;
     document.getElementById('intRelData').value = hoje;
@@ -404,10 +428,12 @@
       var nome = document.getElementById('intCNome').value.trim();
       if (!nome) { alert('Informe o nome do material.'); return; }
       var ct = { nome: nome, tipo: document.getElementById('intCTipo').value,
-        qtd: +document.getElementById('intCQtd').value || 0, local: document.getElementById('intCLocal').value };
+        qtd: +document.getElementById('intCQtd').value || 0, local: document.getElementById('intCLocal').value,
+        militar: document.getElementById('intCMilitar').value || '' };
       run('salvarIntControlado', [ct], function (r) {
         ct.id = r && r.id; estado.controlados.push(ct);
         document.getElementById('intCNome').value = '';
+        montarFixos();
         renderTudo();
       });
     });
