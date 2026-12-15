@@ -535,9 +535,11 @@
   /* --------------- camada CAR (WMS oficial do SICAR) --------------- */
   mapa.createPane('paneCar');
   mapa.getPane('paneCar').style.zIndex = 340;
+  var FILTRO_CAR_MUNICIPIOS = 'cod_municipio_ibge IN (3120904,3119104,3131109,3143609,3153202,3104809,3109204,3136405,3160603,3125705,3169356,3157609,3164209,3109402,3135605,3138104,3151206,3170800)';
   var camadaCar = L.tileLayer.wms('https://geoserver.car.gov.br/geoserver/sicar/wms', {
     layers: 'sicar:sicar_imoveis_mg', format: 'image/png', transparent: true,
     version: '1.3.0', pane: 'paneCar', opacity: 0.85,
+    cql_filter: FILTRO_CAR_MUNICIPIOS,
     attribution: 'CAR: SICAR/SFB'
   });
   document.getElementById('chkCar').addEventListener('change', function () {
@@ -552,15 +554,16 @@
     var url = 'https://geoserver.car.gov.br/geoserver/sicar/wms?service=WMS&version=1.3.0' +
       '&request=GetFeatureInfo&layers=sicar:sicar_imoveis_mg&query_layers=sicar:sicar_imoveis_mg' +
       '&crs=EPSG:3857&bbox=' + bbox + '&width=101&height=101&i=50&j=50' +
-      '&info_format=application/json&feature_count=1';
+      '&info_format=application/json&feature_count=1' +
+      '&cql_filter=' + encodeURIComponent(FILTRO_CAR_MUNICIPIOS);
     fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
       if (!gj.features || !gj.features.length) return;
       var pr = gj.features[0].properties || {};
       var linhas = ['<b>Imóvel rural (CAR)</b>'];
       if (pr.cod_imovel) linhas.push('Código: ' + pr.cod_imovel);
-      if (pr.nom_municipio || pr.municipio) linhas.push('Município: ' + (pr.nom_municipio || pr.municipio));
-      if (pr.num_area) linhas.push('Área: ' + Number(pr.num_area).toLocaleString('pt-BR') + ' ha');
-      if (pr.situacao || pr.status) linhas.push('Situação: ' + (pr.situacao || pr.status));
+      if (pr.municipio) linhas.push('Município: ' + pr.municipio);
+      if (pr.area) linhas.push('Área: ' + Number(pr.area).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' ha');
+      if (pr.status_imovel) linhas.push('Situação: ' + pr.status_imovel);
       L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
     }).catch(function () {});
   });
