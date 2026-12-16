@@ -67,6 +67,20 @@
   #pg-demandas .bc-item .acoes { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
   #pg-demandas .bc-item .acoes button, #pg-demandas .bc-item .acoes a { font-size: 12.5px; font-weight: bold; padding: 6px 10px; border-radius: 5px; border: 1px solid #373435; background: #373435; color: #fff; cursor: pointer; text-decoration: none; }
   #pg-demandas .bc-item .acoes a.sec, #pg-demandas .bc-item .acoes button.sec { background: #fff; color: #373435; }
+  #pg-demandas .bc-item.resumo { cursor: pointer; }
+  #pg-demandas .bc-resumo-pe { color: #666; font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; }
+  #pg-demandas .bc-abrir { color: #4a148c; font-weight: bold; white-space: nowrap; }
+  #detalheBalcao { position: fixed; top: 0; right: 0; height: 100%; width: min(430px, 94vw); background: #fff; z-index: 1550; box-shadow: -4px 0 18px rgba(0,0,0,.28); transform: translateX(106%); transition: transform .25s ease; overflow-y: auto; padding: 16px; box-sizing: border-box; color: #222; }
+  #detalheBalcao.aberto { transform: none; }
+  #detalheBalcao .det-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  #detalheBalcao .det-topo b { font-size: 16.5px; color: #4a148c; }
+  #detalheBalcao .det-x { border: 1px solid #373435; background: #fff; color: #373435; border-radius: 6px; font-size: 14px; font-weight: bold; padding: 5px 11px; cursor: pointer; }
+  #detalheBalcao .det-linha { margin-bottom: 8px; }
+  #detalheBalcao .det-campo { margin: 9px 0; font-size: 13.5px; line-height: 1.5; }
+  #detalheBalcao .det-campo b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #777; margin-bottom: 1px; }
+  #detalheBalcao .det-acoes { margin-top: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #detalheBalcao .det-acoes button, #detalheBalcao .det-acoes a { font-size: 12.5px; font-weight: bold; padding: 7px 11px; border-radius: 5px; border: 1px solid #373435; background: #373435; color: #fff; cursor: pointer; text-decoration: none; }
+  #detalheBalcao .det-acoes button.sec { background: #fff; color: #373435; }
   #pg-demandas #selGpMapa { width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px; border: 1px solid #373435; border-radius: 6px; background: #fff; color: #222; }
   #pg-demandas .leaflet-popup-content button.acao { margin-top: 7px; font-size: 13px; font-weight: bold; padding: 6px 10px; border: 0; border-radius: 5px; background: #373435; color: #fff; cursor: pointer; }
   #pg-demandas #modalDataCartao { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1700; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
@@ -567,6 +581,12 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   </div>
 </div>
 
+<div id="detalheBalcao">
+  <div class="det-topo"><b id="detProto"></b><button class="det-x" id="btnFecharDetalhe">✕</button></div>
+  <div id="detCorpo"></div>
+  <div class="det-acoes" id="detAcoes"></div>
+</div>
+
 <div id="mapa" class="sem-rotulos"></div>
 
 <div id="modalDataCartao">
@@ -1055,7 +1075,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=8"></script>
-<script src="mapa.js?v=12"></script>
+<script src="mapa.js?v=13"></script>
 <script src="gestao.js?v=10"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>

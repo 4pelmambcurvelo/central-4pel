@@ -830,40 +830,70 @@
     itens.forEach(function (b) {
       var at = b.status === 'Atendida';
       var el = document.createElement('div');
-      el.className = 'bc-item';
+      el.className = 'bc-item resumo';
       var h = '<div class="cab"><span class="proto">' + esc(b.protocolo) + '</span>' +
         '<span class="pill ' + (at ? 'ok' : 'warn') + '">' + esc((b.status || 'Recebida').toUpperCase()) + '</span></div>';
       h += '<div>' + esc(b.assunto || '') + ' · ' + esc(b.municipio || '') + ' · GP ' + esc(b.gp || '') + '</div>';
-      h += '<div>Recebida em ' + esc(b.data || '') + '</div>';
-      if (b.endereco) h += '<div>Local: ' + esc(b.endereco) + (b.localOrigem === 'SEDE' ? ' <i>(pino na sede do GP)</i>' : '') + '</div>';
-      if (b.denunciado) h += '<div>Denunciado: ' + esc(b.denunciado) + '</div>';
-      if (b.sintese) h += '<div>Síntese: ' + esc(b.sintese) + '</div>';
-      if (at) {
-        h += '<div>Atendimento: ' + esc(b.dataAtendimento || '') + (b.resultado ? ' — ' + esc(b.resultado) : '') + '</div>';
-        if (b.reds) h += '<div>REDS: ' + esc(b.reds) + '</div>';
-        if (b.responsavelAtend) h += '<div>Responsável: ' + esc(b.responsavelAtend) + '</div>';
-      }
+      h += '<div class="bc-resumo-pe">Recebida em ' + esc(b.data || '') + ' <span class="bc-abrir">Detalhes ›</span></div>';
       el.innerHTML = h;
-      var acoes = document.createElement('div');
-      acoes.className = 'acoes';
-      if (b.pdf) {
-        var a = document.createElement('a');
-        a.href = b.pdf; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF';
-        acoes.appendChild(a);
-      }
-      var btnR = document.createElement('button');
-      btnR.textContent = 'Responder / ver atendimento';
-      btnR.addEventListener('click', function () { abrirRespostaBalcao(b.protocolo); });
-      acoes.appendChild(btnR);
-      if (!at) {
-        var btnC = document.createElement('button');
-        btnC.className = 'sec'; btnC.textContent = 'Adicionar ao cartão programa';
-        btnC.addEventListener('click', function () { adicionarCartaoDoMapa('BALCAO:' + b.protocolo); });
-        acoes.appendChild(btnC);
-      }
-      el.appendChild(acoes);
+      el.addEventListener('click', function () { abrirDetalheBalcao(b.protocolo); });
       div.appendChild(el);
     });
+    if (detalheBalcaoProto) {
+      var atual = null;
+      balcaoItens.forEach(function (x) { if (x.protocolo === detalheBalcaoProto) atual = x; });
+      if (atual) preencherDetalheBalcao(atual);
+    }
+  }
+
+  /* ------------- detalhe da denúncia de balcão (menu lateral) ------------- */
+  var detalheBalcaoProto = null;
+  function preencherDetalheBalcao(b) {
+    var at = b.status === 'Atendida';
+    document.getElementById('detProto').textContent = b.protocolo;
+    var h = '<div class="det-linha"><span class="pill ' + (at ? 'ok' : 'warn') + '">' + esc((b.status || 'Recebida').toUpperCase()) + '</span></div>';
+    h += '<div class="det-campo"><b>Assunto</b><span>' + esc(b.assunto || '') + '</span></div>';
+    h += '<div class="det-campo"><b>Município</b><span>' + esc(b.municipio || '') + ' · GP ' + esc(b.gp || '') + '</span></div>';
+    h += '<div class="det-campo"><b>Recebida em</b><span>' + esc(b.data || '') + '</span></div>';
+    if (b.endereco) h += '<div class="det-campo"><b>Local</b><span>' + esc(b.endereco) + (b.localOrigem === 'SEDE' ? ' (pino na sede do GP)' : '') + '</span></div>';
+    if (b.denunciado) h += '<div class="det-campo"><b>Denunciado</b><span>' + esc(b.denunciado) + '</span></div>';
+    if (b.sintese) h += '<div class="det-campo"><b>Síntese</b><span>' + esc(b.sintese) + '</span></div>';
+    if (at) {
+      h += '<div class="det-campo"><b>Atendimento</b><span>' + esc(b.dataAtendimento || '') + (b.resultado ? ' — ' + esc(b.resultado) : '') + '</span></div>';
+      if (b.reds) h += '<div class="det-campo"><b>REDS</b><span>' + esc(b.reds) + '</span></div>';
+      if (b.ai) h += '<div class="det-campo"><b>Auto de infração</b><span>' + esc(b.ai) + '</span></div>';
+      if (b.responsavelAtend) h += '<div class="det-campo"><b>Responsável</b><span>' + esc(b.responsavelAtend) + '</span></div>';
+    }
+    document.getElementById('detCorpo').innerHTML = h;
+    var acoes = document.getElementById('detAcoes');
+    acoes.innerHTML = '';
+    if (b.pdf) {
+      var a = document.createElement('a');
+      a.href = b.pdf; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF';
+      acoes.appendChild(a);
+    }
+    var btnR = document.createElement('button');
+    btnR.textContent = 'Responder / ver atendimento';
+    btnR.addEventListener('click', function () { abrirRespostaBalcao(b.protocolo); });
+    acoes.appendChild(btnR);
+    if (!at) {
+      var btnC = document.createElement('button');
+      btnC.className = 'sec'; btnC.textContent = 'Adicionar ao cartão programa';
+      btnC.addEventListener('click', function () { adicionarCartaoDoMapa('BALCAO:' + b.protocolo); });
+      acoes.appendChild(btnC);
+    }
+  }
+  function abrirDetalheBalcao(protocolo) {
+    var b = null;
+    balcaoItens.forEach(function (x) { if (x.protocolo === protocolo) b = x; });
+    if (!b) return;
+    detalheBalcaoProto = protocolo;
+    preencherDetalheBalcao(b);
+    document.getElementById('detalheBalcao').classList.add('aberto');
+  }
+  function fecharDetalheBalcao() {
+    detalheBalcaoProto = null;
+    document.getElementById('detalheBalcao').classList.remove('aberto');
   }
   document.getElementById('btnCsvBalcao').addEventListener('click', function () {
     var itens = balcaoItens.filter(function (b) {
@@ -888,8 +918,10 @@
   });
   document.getElementById('btnFecharBalcao').addEventListener('click', function () {
     painelBalcaoAberto = false;
+    fecharDetalheBalcao();
     document.getElementById('painelBalcao').style.display = 'none';
   });
+  document.getElementById('btnFecharDetalhe').addEventListener('click', fecharDetalheBalcao);
   document.getElementById('bcFiltroStatus').addEventListener('change', desenharPainelBalcao);
 
   /* ------------------------- carregamento ------------------------- */
