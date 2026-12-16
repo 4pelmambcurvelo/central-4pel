@@ -1,14 +1,17 @@
-/* GDO Rural — painel de indicadores + controle de visitas tranquilizadoras.
+/* GDO Rural — painel de indicadores (tela cheia) + controle de visitas tranquilizadoras.
    Os fatos vêm da planilha "Controle de Visitas" (via API getGdo); o
    lançamento da visita pelo militar vai para a base do site
-   (salvarVisitaGdo) e vale junto do que estiver na planilha. */
+   (salvarVisitaGdo) e vale junto do que estiver na planilha.
+   O painel ocupa a tela; as visitas abrem pelo botão no topo do painel. */
 (function () {
   var iniciado = false;
   var fatos = [];
+  var militaresPorGp = {};
   var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   var visitaAtual = null;
   var escopo = { admin: false, gpUsuario: '' };
   var GPS_GDO = ['Curvelo', 'Buenópolis', 'Três Marias', 'São Romão', 'Pirapora'];
+  var vista = 'painel';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -18,10 +21,6 @@
   function dois(n) { return ('0' + n).slice(-2); }
   function hojeTxt() { var d = new Date(); return dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear(); }
   function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
-  function txtParaISO(t) {
-    var p = String(t || '').split('/');
-    return p.length === 3 ? p[2] + '-' + dois(Number(p[1])) + '-' + dois(Number(p[0])) : '';
-  }
   function isoParaTxt(iso) {
     var p = String(iso || '').split('-');
     return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '';
@@ -51,9 +50,20 @@
       document.getElementById('gdoStatus').addEventListener('change', desenharLista);
       document.getElementById('btnFecharVisita').addEventListener('click', fecharVisita);
       document.getElementById('btnVoltarVisita').addEventListener('click', fecharVisita);
+      document.getElementById('gdoBtnVisitas').addEventListener('click', function () {
+        mostrarVista(vista === 'painel' ? 'visitas' : 'painel');
+      });
+      document.getElementById('gdoBtnNova').addEventListener('click', abrirNovaVisita);
     }
     carregarGdo();
   };
+
+  function mostrarVista(v) {
+    vista = v;
+    document.getElementById('gdoDash').style.display = v === 'painel' ? '' : 'none';
+    document.getElementById('gdoControle').style.display = v === 'visitas' ? '' : 'none';
+    document.getElementById('gdoBtnVisitas').textContent = v === 'painel' ? '🚔 VISITAS TRANQUILIZADORAS' : '📊 VOLTAR AO PAINEL';
+  }
 
   function carregarGdo() {
     var ano = document.getElementById('gdoAno').value;
@@ -62,6 +72,7 @@
     p4Chamar('getGdo', [P4_TOKEN, ano, mes], function (r) {
       document.getElementById('gdoMsg').textContent = '';
       fatos = (r && r.fatos) || [];
+      militaresPorGp = (r && r.militaresPorGp) || {};
       escopo = { admin: !!(r && r.admin), gpUsuario: (r && r.gpUsuario) || '' };
       montarEscopo();
       desenharPainel(r, Number(ano), Number(mes));
@@ -142,7 +153,7 @@
         '<div class="gdo-item-topo"><b>' + esc(f.natureza) + '</b>' +
         '<span class="gdo-selo ' + (at ? 'ok' : 'pend') + '">' + (at ? 'VISITADA' : 'PENDENTE') + '</span></div>' +
         '<div class="gdo-item-sub">' + esc(f.municipio) + (f.endereco ? ' · ' + esc(f.endereco) : '') + '</div>' +
-        '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (f.dataAtendimento ? ' · Visita: ' + esc(f.dataAtendimento) : (f.realizada ? ' · Operação realizada' : '')) + '</div>' +
+        '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (f.dataAtendimento ? ' · Visita: ' + esc(f.dataAtendimento) + (f.hora ? ' ' + esc(f.hora) : '') : (f.realizada ? ' · Operação realizada' : '')) + '</div>' +
         '</div>';
     }).join('');
     div.querySelectorAll('.gdo-item').forEach(function (el) {
@@ -158,6 +169,24 @@
     return '<div class="det-campo"><b>' + nome + '</b>' + esc(valor) + '</div>';
   }
 
+  function formVisitaHTML(f) {
+    var mils = militaresPorGp[f.gp] || [];
+    var opts = '<option value="">Selecione...</option>' + mils.map(function (m) {
+      return '<option' + (f.militar === m ? ' selected' : '') + '>' + esc(m) + '</option>';
+    }).join('');
+    return '<div class="det-campo"><b>Data do atendimento</b>' +
+      '<input type="date" id="visData" value="' + hojeISO() + '"></div>' +
+      '<div class="det-campo"><b>Hora</b>' +
+      '<input type="time" id="visHora"></div>' +
+      '<div class="det-campo"><b>Militar que atendeu</b>' +
+      '<select id="visMilitar">' + opts + '</select></div>' +
+      '<div class="det-campo"><b>Endereço</b>' +
+      '<input type="text" id="visEndereco" value="' + esc(f.endereco || '') + '"></div>' +
+      '<div class="det-campo"><b>Nº do BOS da visita (operação gerada)</b>' +
+      '<input type="text" id="visBos" placeholder="Ex.: 2026-000000000-001"></div>' +
+      '<p class="gdo-erro" id="visErro"></p>';
+  }
+
   function abrirVisita(f) {
     visitaAtual = f;
     document.getElementById('visTitulo').textContent = f.natureza;
@@ -169,17 +198,13 @@
       html += campo('Situação', 'Operação realizada') + campo('Resposta', f.bos) +
         '<p class="gdo-ok-msg">Visita consta como realizada na planilha, sem data de atendimento.</p>';
     } else if (at) {
-      html += campo('Data do atendimento', f.dataAtendimento) + campo('Nº do BOS da visita', f.bos) +
+      html += campo('Data do atendimento', f.dataAtendimento) + campo('Hora', f.hora) +
+        campo('Militar que atendeu', f.militar) +
+        campo('Nº do BOS da visita', f.bos) +
         campo('Responsável pelo lançamento', f.responsavel) +
         '<p class="gdo-ok-msg">Visita já lançada' + (f.origem === 'SITE' ? ' pelo site' : ' na planilha') + '.</p>';
     } else {
-      html += '<div class="det-campo"><b>Data do atendimento</b>' +
-        '<input type="date" id="visData" value="' + hojeISO() + '"></div>' +
-        '<div class="det-campo"><b>Nº do BOS da visita</b>' +
-        '<input type="text" id="visBos" placeholder="Ex.: 2026-000000000-001"></div>' +
-        '<div class="det-campo"><b>Responsável</b>' +
-        '<input type="text" id="visResp" value="' + esc((window.P4_USUARIO && P4_USUARIO.nome) || '') + '"></div>' +
-        '<p class="gdo-erro" id="visErro"></p>';
+      html += formVisitaHTML(f);
     }
     document.getElementById('visCorpo').innerHTML = html;
     var ac = document.getElementById('visAcoes');
@@ -189,11 +214,41 @@
       b1.textContent = 'Lançar visita';
       b1.addEventListener('click', salvarVisita);
       ac.appendChild(b1);
-      var b2 = document.createElement('button');
-      b2.textContent = 'Adicionar ao cartão programa';
-      b2.addEventListener('click', visitaParaCartao);
-      ac.appendChild(b2);
     }
+    var b2 = document.createElement('button');
+    b2.textContent = 'Adicionar ao cartão programa';
+    b2.addEventListener('click', visitaParaCartao);
+    ac.appendChild(b2);
+    document.getElementById('detalheVisita').classList.add('aberto');
+  }
+
+  function abrirNovaVisita() {
+    var pend = fatos.filter(function (f) { return !atendida(f); });
+    var gpSel = escopo.admin ? (document.getElementById('gdoGp').value || '') : '';
+    if (gpSel) pend = pend.filter(function (f) { return f.gp === gpSel; });
+    if (!pend.length) { alert('Nenhuma visita pendente para lançar.'); return; }
+    visitaAtual = pend[0];
+    document.getElementById('visTitulo').textContent = 'Lançar visita tranquilizadora';
+    var opts = pend.map(function (f, i) {
+      return '<option value="' + i + '">' + esc(f.reds) + ' — ' + esc(f.natureza) + ' — ' + esc(f.municipio) + '</option>';
+    }).join('');
+    document.getElementById('visCorpo').innerHTML =
+      '<div class="det-campo"><b>REDS do fato (pendentes)</b>' +
+      '<select id="nvReds">' + opts + '</select></div><div id="nvForm"></div>';
+    var monta = function () {
+      var f = pend[Number(document.getElementById('nvReds').value)] || pend[0];
+      visitaAtual = f;
+      document.getElementById('nvForm').innerHTML =
+        campo('Município', f.municipio) + campo('Data/hora do fato', f.dataHora) + formVisitaHTML(f);
+    };
+    document.getElementById('nvReds').addEventListener('change', monta);
+    monta();
+    var ac = document.getElementById('visAcoes');
+    ac.innerHTML = '';
+    var b1 = document.createElement('button');
+    b1.textContent = 'Lançar visita';
+    b1.addEventListener('click', salvarVisita);
+    ac.appendChild(b1);
     document.getElementById('detalheVisita').classList.add('aberto');
   }
 
@@ -205,17 +260,18 @@
   function salvarVisita() {
     if (!visitaAtual) return;
     var dataISO = document.getElementById('visData').value;
-    var bos = document.getElementById('visBos').value.trim();
-    var resp = document.getElementById('visResp').value.trim();
     var erro = document.getElementById('visErro');
     if (!dataISO) { erro.textContent = 'Informe a data do atendimento.'; return; }
     erro.textContent = '';
-    var dados = { reds: visitaAtual.reds, dataAtendimento: isoParaTxt(dataISO), bos: bos, responsavel: resp };
+    var dados = {
+      reds: visitaAtual.reds,
+      dataAtendimento: isoParaTxt(dataISO),
+      hora: document.getElementById('visHora').value || '',
+      militar: document.getElementById('visMilitar').value || '',
+      endereco: document.getElementById('visEndereco').value.trim(),
+      bos: document.getElementById('visBos').value.trim()
+    };
     p4Chamar('salvarVisitaGdo', [P4_TOKEN, dados], function () {
-      visitaAtual.dataAtendimento = dados.dataAtendimento;
-      visitaAtual.bos = bos;
-      visitaAtual.responsavel = resp;
-      visitaAtual.origem = 'SITE';
       fecharVisita();
       carregarGdo();
       alert('Visita lançada: ' + dados.reds + ' em ' + dados.dataAtendimento + '.');
