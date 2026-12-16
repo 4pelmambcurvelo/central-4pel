@@ -66,6 +66,8 @@ function p4AplicarTrava() {
 function mostrarPagina(nome) {
   var det = document.getElementById('detalheBalcao');
   if (det) det.classList.remove('aberto');
+  var detV = document.getElementById('detalheVisita');
+  if (detV) detV.classList.remove('aberto');
   ['editorOficioMapa', 'painelBalcao', 'painelMpPj', 'painelRespBalcao'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.style.display = 'none';
@@ -88,6 +90,7 @@ function mostrarPagina(nome) {
   }
   if (nome === 'balcao') iniciarBalcao();
   if (nome === 'agenda') iniciarAgenda();
+  if (nome === 'gdo') iniciarGdo();
 }
 
 function carregarPainel() {
