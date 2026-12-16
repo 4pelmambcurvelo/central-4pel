@@ -97,7 +97,7 @@
     document.getElementById('gdoAtual').textContent = 'Atualização: ' + hojeTxt() + ' ' + dois(d.getHours()) + ':' + dois(d.getMinutes());
   }
 
-  function atendida(f) { return !!String(f.dataAtendimento || '').trim(); }
+  function atendida(f) { return !!String(f.dataAtendimento || '').trim() || !!f.realizada; }
 
   function montarEscopo() {
     var sel = document.getElementById('gdoGp');
@@ -142,7 +142,7 @@
         '<div class="gdo-item-topo"><b>' + esc(f.natureza) + '</b>' +
         '<span class="gdo-selo ' + (at ? 'ok' : 'pend') + '">' + (at ? 'VISITADA' : 'PENDENTE') + '</span></div>' +
         '<div class="gdo-item-sub">' + esc(f.municipio) + (f.endereco ? ' · ' + esc(f.endereco) : '') + '</div>' +
-        '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (at ? ' · Visita: ' + esc(f.dataAtendimento) : '') + '</div>' +
+        '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (f.dataAtendimento ? ' · Visita: ' + esc(f.dataAtendimento) : (f.realizada ? ' · Operação realizada' : '')) + '</div>' +
         '</div>';
     }).join('');
     div.querySelectorAll('.gdo-item').forEach(function (el) {
@@ -165,7 +165,10 @@
     var html = campo('Município', f.municipio) + campo('Endereço', f.endereco) +
       campo('Data/hora do fato', f.dataHora) + campo('REDS do fato', f.reds) +
       campo('Unidade do fato', f.unidade);
-    if (at) {
+    if (at && f.realizada && !f.dataAtendimento) {
+      html += campo('Situação', 'Operação realizada') + campo('Resposta', f.bos) +
+        '<p class="gdo-ok-msg">Visita consta como realizada na planilha, sem data de atendimento.</p>';
+    } else if (at) {
       html += campo('Data do atendimento', f.dataAtendimento) + campo('Nº do BOS da visita', f.bos) +
         campo('Responsável pelo lançamento', f.responsavel) +
         '<p class="gdo-ok-msg">Visita já lançada' + (f.origem === 'SITE' ? ' pelo site' : ' na planilha') + '.</p>';
