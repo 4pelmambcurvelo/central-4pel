@@ -64,6 +64,12 @@ function p4AplicarTrava() {
 }
 
 function mostrarPagina(nome) {
+  var det = document.getElementById('detalheBalcao');
+  if (det) det.classList.remove('aberto');
+  ['editorOficioMapa', 'painelBalcao', 'painelMpPj', 'painelRespBalcao'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
   document.querySelectorAll('.p4-pagina').forEach(function (s) { s.classList.remove('ativa'); });
   document.getElementById('pg-' + nome).classList.add('ativa');
   document.querySelectorAll('#p4-nav button').forEach(function (b) {

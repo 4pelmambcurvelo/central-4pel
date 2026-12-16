@@ -728,6 +728,7 @@
       h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
         '" target="_blank" rel="noopener">Traçar rota até o local</a><br>';
     }
+    h += '<button class="acao" onclick="p4PainelBalcao(\'' + esc(b.protocolo) + '\')">Painel lateral</button> ';
     h += '<button class="acao" onclick="abrirRespostaBalcao(\'' + esc(b.protocolo) + '\')">Responder / ver atendimento</button>';
     if (b.status !== 'Atendida') {
       h += ' <button class="acao" onclick="adicionarCartaoDoMapa(\'BALCAO:' + esc(b.protocolo) + '\')">Adicionar ao cartão programa</button>';
@@ -922,6 +923,11 @@
     document.getElementById('painelBalcao').style.display = 'none';
   });
   document.getElementById('btnFecharDetalhe').addEventListener('click', fecharDetalheBalcao);
+  document.getElementById('btnVoltarDetalhe').addEventListener('click', fecharDetalheBalcao);
+  window.p4PainelBalcao = function (protocolo) {
+    if (mapa) mapa.closePopup();
+    abrirDetalheBalcao(protocolo);
+  };
   document.getElementById('bcFiltroStatus').addEventListener('change', desenharPainelBalcao);
 
   /* ------------------------- carregamento ------------------------- */
