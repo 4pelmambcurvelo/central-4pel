@@ -105,7 +105,14 @@
 
   /* ===== GDO Rural ===== */
   #pg-gdo { background: #F5F3EE; }
-  .gdo-painel { background: #0d1526; color: #e8edf5; padding: 16px; box-sizing: border-box; }
+  .gdo-painel { background: #0d1526; color: #e8edf5; padding: 16px; box-sizing: border-box; min-height: calc(100vh - 54px); }
+  .gdo-btn-top { background: #f5c518; color: #0d1526; border: 0; border-radius: 6px; font-weight: bold; font-size: 13px; padding: 9px 14px; cursor: pointer; letter-spacing: .3px; }
+  @media (min-width: 900px) { .gdo-kpis { grid-template-columns: repeat(5, 1fr); } .gdo-kpi b { font-size: 32px; } .gdo-kpi span { font-size: 11.5px; } }
+  .gdo-lab { display: block; font-size: 12.5px; font-weight: bold; color: #555; margin: 10px 0 3px; }
+  .gdo-inp { width: 100%; box-sizing: border-box; font-size: 14px; padding: 8px; border: 1px solid #999; border-radius: 6px; }
+  .gdo-form-tit { color: #373435; margin: 14px 0 2px; font-size: 15px; }
+  .gdo-form-msg { color: #B3261E; font-size: 13px; min-height: 15px; }
+  .gdo-controle-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .gdo-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid #26314d; padding-bottom: 10px; }
   .gdo-cab h2 { margin: 0; font-size: 17px; color: #f5c518; letter-spacing: .3px; }
   .gdo-cab p { margin: 2px 0 0; font-size: 12.5px; color: #9fb0cc; }
@@ -148,7 +155,7 @@
   .gdo-item-sub { font-size: 12.5px; color: #555; margin-top: 2px; }
   .gdo-vazio2 { color: #777; font-size: 13.5px; margin-top: 12px; }
   #detalheVisita .det-topo b { color: #373435; }
-  #detalheVisita input[type="date"], #detalheVisita input[type="text"] { width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; margin-top: 2px; }
+  #detalheVisita input[type="date"], #detalheVisita input[type="time"], #detalheVisita input[type="text"], #detalheVisita select { width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; margin-top: 2px; }
   .gdo-erro { color: #B3261E; font-size: 13px; min-height: 15px; }
   .gdo-ok-msg { color: #2E7A4F; font-size: 13.5px; font-weight: bold; }
   #pg-agenda .ag-wrap { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
@@ -1016,7 +1023,9 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <label>Ano <select id="gdoAno"></select></label>
         <label>Mês <select id="gdoMes"></select></label>
       </div>
+      <button id="gdoBtnVisitas" class="gdo-btn-top">🚔 VISITAS TRANQUILIZADORAS</button>
     </div>
+    <div id="gdoDash">
     <div class="gdo-kpis">
       <div class="gdo-kpi"><span>MORTES VIOLENTAS (MV)</span><b id="gdoMv">--</b></div>
       <div class="gdo-kpi"><span>CVPA</span><b id="gdoCvpa">--</b></div>
@@ -1035,9 +1044,13 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       </div>
     </div>
     <p class="gdo-fonte">Fonte: planilha Controle de Visitas (SIGOp) · <span id="gdoAtual"></span></p>
+    </div>
   </div>
-  <div class="gdo-controle">
-    <h3>Controle de Visitas Tranquilizadoras</h3>
+  <div class="gdo-controle" id="gdoControle" style="display:none">
+    <div class="gdo-controle-topo">
+      <h3>Controle de Visitas Tranquilizadoras</h3>
+      <button class="btn-acao" id="gdoBtnNova" style="width:auto;padding:8px 14px">➕ Lançar visita</button>
+    </div>
     <p class="sub">Toque numa visita para ver os detalhes, lançar o atendimento ou colocar a visita no cartão programa. <span id="gdoEscopo"></span></p>
     <div class="gdo-busca">
       <input id="gdoBusca" type="text" placeholder="Buscar por REDS, município, endereço...">
@@ -1192,7 +1205,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
-<script src="gdo.js?v=2"></script>
+<script src="gdo.js?v=3"></script>
 <script src="app.js?v=10"></script>
 </body>
 </html>
