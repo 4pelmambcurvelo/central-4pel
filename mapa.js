@@ -745,8 +745,6 @@
       })
       .withFailureHandler(function (erro) {
         if (falhaAcesso(erro)) return;
-        document.getElementById('listaBalcao').innerHTML =
-          '<span class="nada">Erro ao carregar as denúncias de balcão.</span>';
       })
       .getBalcao(TOKEN);
   }
@@ -754,17 +752,14 @@
   function desenharBalcao() {
     camadaBalcao.clearLayers();
     marcadoresBalcao = {};
-    var div = document.getElementById('listaBalcao');
-    div.innerHTML = '';
     if (!grupSelecionado) {
-      div.innerHTML = '<span class="nada">Selecione um grupamento para ver as denúncias de balcão.</span>';
       return;
     }
     var itens = balcaoItens.filter(function (b) {
       return grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
     });
     if (!itens.length) {
-      div.innerHTML = '<span class="nada">Nenhuma denúncia de balcão neste grupamento.</span>';
+      desenharPainelBalcao();
       return;
     }
     itens.forEach(function (b) {
@@ -794,20 +789,6 @@
             m.addTo(camadaBalcao);
             marcadoresBalcao[b.protocolo] = m;
           }
-          var btn = document.createElement('button');
-          btn.className = 'balcao-item';
-          btn.innerHTML = '<b>' + esc(b.protocolo) + '</b> — ' + esc(b.assunto) +
-            '<br>' + esc(b.municipio) + ' · GP ' + esc(b.gp) +
-            ' · <span class="st">' + esc(b.status || 'Recebida') + '</span>' +
-            (origem === 'SEDE' ? '<br><span class="st">pino na sede do GP (sem coordenadas)</span>' : '');
-          btn.addEventListener('click', function () {
-            var mk = marcadoresBalcao[b.protocolo];
-            if (mk) {
-              mapa.setView(mk.getLatLng(), Math.max(mapa.getZoom(), 14));
-              mk.openPopup();
-            }
-          });
-          div.appendChild(btn);
     });
     desenharPainelBalcao();
   }
