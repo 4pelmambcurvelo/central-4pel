@@ -71,16 +71,27 @@
   #pg-demandas .bc-resumo-pe { color: #666; font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; }
   #pg-demandas .bc-abrir { color: #4a148c; font-weight: bold; white-space: nowrap; }
   #detalheBalcao { position: fixed; top: 0; right: 0; height: 100%; width: min(430px, 94vw); background: #fff; z-index: 1550; box-shadow: -4px 0 18px rgba(0,0,0,.28); transform: translateX(106%); transition: transform .25s ease; overflow-y: auto; padding: 16px; box-sizing: border-box; color: #222; }
+  #detalheVisita { position: fixed; top: 0; right: 0; height: 100%; width: min(430px, 94vw); background: #fff; z-index: 1550; box-shadow: -4px 0 18px rgba(0,0,0,.28); transform: translateX(106%); transition: transform .25s ease; overflow-y: auto; padding: 16px; box-sizing: border-box; color: #222; }
   #detalheBalcao.aberto { transform: none; }
+  #detalheVisita.aberto { transform: none; }
   #detalheBalcao .det-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  #detalheVisita .det-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
   #detalheBalcao .det-topo b { font-size: 16.5px; color: #4a148c; }
+  #detalheVisita .det-topo b { font-size: 16.5px; color: #4a148c; }
   #detalheBalcao .det-x { border: 1px solid #373435; background: #fff; color: #373435; border-radius: 6px; font-size: 14px; font-weight: bold; padding: 5px 11px; cursor: pointer; }
+  #detalheVisita .det-x { border: 1px solid #373435; background: #fff; color: #373435; border-radius: 6px; font-size: 14px; font-weight: bold; padding: 5px 11px; cursor: pointer; }
   #detalheBalcao .det-linha { margin-bottom: 8px; }
+  #detalheVisita .det-linha { margin-bottom: 8px; }
   #detalheBalcao .det-campo { margin: 9px 0; font-size: 13.5px; line-height: 1.5; }
+  #detalheVisita .det-campo { margin: 9px 0; font-size: 13.5px; line-height: 1.5; }
   #detalheBalcao .det-campo b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #777; margin-bottom: 1px; }
+  #detalheVisita .det-campo b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #777; margin-bottom: 1px; }
   #detalheBalcao .det-acoes { margin-top: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #detalheVisita .det-acoes { margin-top: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
   #detalheBalcao .det-acoes button, #detalheBalcao .det-acoes a { font-size: 12.5px; font-weight: bold; padding: 7px 11px; border-radius: 5px; border: 1px solid #373435; background: #373435; color: #fff; cursor: pointer; text-decoration: none; }
+  #detalheVisita .det-acoes button, #detalheVisita .det-acoes a { font-size: 12.5px; font-weight: bold; padding: 7px 11px; border-radius: 5px; border: 1px solid #373435; background: #373435; color: #fff; cursor: pointer; text-decoration: none; }
   #detalheBalcao .det-acoes button.sec { background: #fff; color: #373435; }
+  #detalheVisita .det-acoes button.sec { background: #fff; color: #373435; }
   #pg-demandas #selGpMapa { width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px; border: 1px solid #373435; border-radius: 6px; background: #fff; color: #222; }
   #pg-demandas .leaflet-popup-content button.acao { margin-top: 7px; font-size: 13px; font-weight: bold; padding: 6px 10px; border: 0; border-radius: 5px; background: #373435; color: #fff; cursor: pointer; }
   #pg-demandas #modalDataCartao { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1700; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
@@ -91,6 +102,55 @@
   #pg-demandas #modalDataCartao .dia-cartao { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 6px; border: 1px solid #373435; border-radius: 8px; background: #EDE9DF; color: #373435; cursor: pointer; font-size: 13px; }
   #pg-demandas #modalDataCartao .dia-cartao span { color: #555; font-size: 12.5px; }
   #pg-demandas #modalDataCartao .btn-sec { margin-top: 12px; width: 100%; font-size: 14px; font-weight: bold; padding: 9px; border-radius: 6px; background: #fff; color: #373435; border: 1px solid #373435; cursor: pointer; }
+
+  /* ===== GDO Rural ===== */
+  #pg-gdo { background: #F5F3EE; }
+  .gdo-painel { background: #0d1526; color: #e8edf5; padding: 16px; box-sizing: border-box; }
+  .gdo-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid #26314d; padding-bottom: 10px; }
+  .gdo-cab h2 { margin: 0; font-size: 17px; color: #f5c518; letter-spacing: .3px; }
+  .gdo-cab p { margin: 2px 0 0; font-size: 12.5px; color: #9fb0cc; }
+  .gdo-filtros { display: flex; gap: 8px; }
+  .gdo-filtros label { font-size: 11px; color: #9fb0cc; display: flex; flex-direction: column; gap: 3px; }
+  .gdo-filtros select { background: #16213a; color: #fff; border: 1px solid #33477a; border-radius: 6px; padding: 6px 8px; font-size: 13.5px; }
+  .gdo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+  .gdo-kpi { background: #16213a; border: 1px solid #26314d; border-radius: 8px; padding: 10px 12px; }
+  .gdo-kpi.destaque { border-left: 4px solid #f5c518; }
+  .gdo-kpi span { display: block; font-size: 10.5px; color: #9fb0cc; letter-spacing: .4px; min-height: 26px; }
+  .gdo-kpi b { font-size: 24px; color: #fff; }
+  .gdo-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (max-width: 760px) { .gdo-cols { grid-template-columns: 1fr; } }
+  .gdo-box { background: #111c33; border: 1px solid #26314d; border-radius: 8px; padding: 12px; }
+  .gdo-box h3 { margin: 0 0 8px; font-size: 12.5px; color: #f5c518; letter-spacing: .3px; }
+  .gdo-box table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .gdo-box th { text-align: left; color: #9fb0cc; font-size: 11px; padding: 4px 6px; border-bottom: 1px solid #26314d; }
+  .gdo-box td { padding: 5px 6px; border-bottom: 1px solid #1b2745; color: #e8edf5; }
+  .gdo-barra { margin-bottom: 8px; }
+  .gdo-barra-nome { display: block; font-size: 11px; color: #c6d2e8; margin-bottom: 3px; letter-spacing: .3px; }
+  .gdo-barra-trilha { background: #1b2745; border-radius: 4px; height: 18px; }
+  .gdo-barra-fill { background: #3f8cff; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: flex-end; min-width: 26px; }
+  .gdo-barra-fill span { color: #fff; font-size: 11px; font-weight: bold; padding-right: 5px; }
+  .gdo-vazio { color: #9fb0cc; font-size: 12.5px; }
+  .gdo-fonte { text-align: right; font-size: 11px; color: #7e90b5; margin: 10px 0 0; }
+  .gdo-controle { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
+  .gdo-controle h3 { margin: 4px 0 4px; font-size: 17px; color: #373435; }
+  .gdo-controle .sub { font-size: 13px; color: #555; margin: 0 0 10px; }
+  .gdo-busca { display: flex; gap: 8px; }
+  .gdo-busca input { flex: 1; font-size: 14px; padding: 8px; border: 1px solid #999; border-radius: 6px; box-sizing: border-box; }
+  .gdo-busca select { font-size: 14px; padding: 8px; border: 1px solid #999; border-radius: 6px; }
+  #gdoMsg { font-size: 13px; color: #373435; min-height: 16px; margin: 8px 0 0; }
+  .gdo-item { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 11px 13px; margin-top: 9px; border-left: 5px solid #d32f2f; cursor: pointer; }
+  .gdo-item.ok { border-left-color: #2E7A4F; }
+  .gdo-item-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .gdo-item-topo b { font-size: 14.5px; color: #373435; }
+  .gdo-selo { font-size: 10.5px; font-weight: bold; border-radius: 9px; padding: 2px 8px; color: #fff; }
+  .gdo-selo.pend { background: #d32f2f; }
+  .gdo-selo.ok { background: #2E7A4F; }
+  .gdo-item-sub { font-size: 12.5px; color: #555; margin-top: 2px; }
+  .gdo-vazio2 { color: #777; font-size: 13.5px; margin-top: 12px; }
+  #detalheVisita .det-topo b { color: #373435; }
+  #detalheVisita input[type="date"], #detalheVisita input[type="text"] { width: 100%; box-sizing: border-box; font-size: 14px; padding: 7px; border: 1px solid #999; border-radius: 5px; margin-top: 2px; }
+  .gdo-erro { color: #B3261E; font-size: 13px; min-height: 15px; }
+  .gdo-ok-msg { color: #2E7A4F; font-size: 13.5px; font-weight: bold; }
   #pg-agenda .ag-wrap { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
   #pg-agenda .ag-cal { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 10px; margin-top: 10px; }
   #pg-agenda .ag-cal-cab { display: flex; align-items: center; gap: 8px; }
@@ -587,6 +647,13 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   <div class="det-acoes" id="detAcoes"></div>
 </div>
 
+
+<div id="detalheVisita">
+  <div class="det-topo"><b id="visTitulo"></b><span><button class="det-x" id="btnVoltarVisita">← Voltar</button> <button class="det-x" id="btnFecharVisita">✕</button></span></div>
+  <div id="visCorpo"></div>
+  <div class="det-acoes" id="visAcoes"></div>
+</div>
+
 <div id="mapa" class="sem-rotulos"></div>
 
 <div id="modalDataCartao">
@@ -938,6 +1005,50 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 </section>
 
+<section id="pg-gdo" class="p4-pagina">
+  <div class="gdo-painel">
+    <div class="gdo-cab">
+      <div>
+        <h2>GDO RURAL - 2ª CIA MAMB / 4º PELOTÃO - CURVELO</h2>
+        <p>Painel mensal de indicadores operacionais</p>
+      </div>
+      <div class="gdo-filtros">
+        <label>Ano <select id="gdoAno"></select></label>
+        <label>Mês <select id="gdoMes"></select></label>
+      </div>
+    </div>
+    <div class="gdo-kpis">
+      <div class="gdo-kpi"><span>MORTES VIOLENTAS (MV)</span><b id="gdoMv">--</b></div>
+      <div class="gdo-kpi"><span>CVPA</span><b id="gdoCvpa">--</b></div>
+      <div class="gdo-kpi"><span>CVPE</span><b id="gdoCvpe">--</b></div>
+      <div class="gdo-kpi destaque"><span>VISITAS TRANQ. VÍTIMA FURTO</span><b id="gdoVisFurto">--</b></div>
+      <div class="gdo-kpi"><span>VISITAS TRANQ. CRIME VIOLENTO</span><b id="gdoVisCv">--</b></div>
+    </div>
+    <div class="gdo-cols">
+      <div class="gdo-box">
+        <h3 id="gdoDetTitulo">DETALHAMENTO: CRIMES VIOLENTOS</h3>
+        <table><thead><tr><th>DATA</th><th>NATUREZA</th><th>MUNICÍPIO</th></tr></thead><tbody id="gdoDetCorpo"></tbody></table>
+      </div>
+      <div class="gdo-box">
+        <h3 id="gdoFurtosTitulo">FURTOS POR MUNICÍPIO</h3>
+        <div id="gdoFurtos"></div>
+      </div>
+    </div>
+    <p class="gdo-fonte">Fonte: planilha Controle de Visitas (SIGOp) · <span id="gdoAtual"></span></p>
+  </div>
+  <div class="gdo-controle">
+    <h3>Controle de Visitas Tranquilizadoras</h3>
+    <p class="sub">Toque numa visita para ver os detalhes, lançar o atendimento ou colocar a visita no cartão programa. <span id="gdoEscopo"></span></p>
+    <div class="gdo-busca">
+      <input id="gdoBusca" type="text" placeholder="Buscar por REDS, município, endereço...">
+      <select id="gdoStatus"><option value="pendentes">Pendentes</option><option value="atendidas">Atendidas</option><option value="todas">Todas</option></select>
+      <select id="gdoGp" style="display:none"></select>
+    </div>
+    <p id="gdoMsg"></p>
+    <div id="gdoLista"></div>
+  </div>
+</section>
+
 <section id="pg-agenda" class="p4-pagina">
   <div class="ag-wrap">
     <h2 class="ag-titulo">📅 Agenda do 4 PEL</h2>
@@ -1069,6 +1180,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   <button data-ir="inicio" class="ativa"><span class="ico">🏠</span>Início</button>
   <button data-ir="demandas"><span class="ico">🗺</span>Demandas</button>
   <button data-ir="gestao"><span class="ico">📋</span>Gestão</button>
+  <button data-ir="gdo"><span class="ico">📊</span>GDO</button>
   <button data-ir="agenda"><span class="ico">📅</span>Agenda</button>
   <button data-ir="balcao"><span class="ico">✍</span>Denúncia</button>
 </nav>
@@ -1080,6 +1192,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
-<script src="app.js?v=9"></script>
+<script src="gdo.js?v=1"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
