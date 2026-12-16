@@ -1174,6 +1174,7 @@
     carregarOficiosMapa();
   });
   document.getElementById('btnFecharMpPj').addEventListener('click', function () {
+    document.getElementById('editorOficioMapa').style.display = 'none';
     document.getElementById('painelMpPj').style.display = 'none';
   });
   function pillOficio_(o) {
@@ -1215,15 +1216,15 @@
           var pl = pillOficio_(o);
           var b = document.createElement('div');
           b.className = 'oficio-item';
+          var sint = String(o.sintese || '');
+          if (sint.length > 110) sint = sint.slice(0, 110) + '…';
           b.innerHTML = '<b>' + esc(o.orgao) + ' ' + esc(o.numero) + '</b> ' +
             '<span class="pill ' + pl.cls + '">' + pl.txt + '</span>' +
             '<br><span class="sub2">Entrada: ' + esc(o.dataEntrada) +
-            (o.prazo ? ' · Prazo: ' + esc(o.prazo) : '') + ' · ' + esc(o.sintese) + '</span>' +
-            (o.anexo ? '<br><a href="' + esc(o.anexo) + '" target="_blank" rel="noopener">📁 Abrir pasta do ofício</a>' : '');
+            (o.prazo ? ' · Prazo: ' + esc(o.prazo) : '') + '</span>' +
+            (sint ? '<br><span class="sub2">' + esc(sint) + '</span>' : '') +
+            '<br><span class="sub2" style="color:#1565c0;font-weight:bold;">Detalhes ›</span>';
           b.addEventListener('click', function () { abrirOficioMapa(o); });
-          b.querySelectorAll('a').forEach(function (a) {
-            a.addEventListener('click', function (e) { e.stopPropagation(); });
-          });
           div.appendChild(b);
         });
       })
