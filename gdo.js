@@ -1,0 +1,242 @@
+/* GDO Rural — painel de indicadores + controle de visitas tranquilizadoras.
+   Os fatos vêm da planilha "Controle de Visitas" (via API getGdo); o
+   lançamento da visita pelo militar vai para a base do site
+   (salvarVisitaGdo) e vale junto do que estiver na planilha. */
+(function () {
+  var iniciado = false;
+  var fatos = [];
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var visitaAtual = null;
+  var escopo = { admin: false, gpUsuario: '' };
+  var GPS_GDO = ['Curvelo', 'Buenópolis', 'Três Marias', 'São Romão', 'Pirapora'];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function dois(n) { return ('0' + n).slice(-2); }
+  function hojeTxt() { var d = new Date(); return dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
+  function txtParaISO(t) {
+    var p = String(t || '').split('/');
+    return p.length === 3 ? p[2] + '-' + dois(Number(p[1])) + '-' + dois(Number(p[0])) : '';
+  }
+  function isoParaTxt(iso) {
+    var p = String(iso || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '';
+  }
+
+  window.iniciarGdo = function () {
+    if (!iniciado) {
+      iniciado = true;
+      var selAno = document.getElementById('gdoAno');
+      var agora = new Date();
+      [2025, 2026, 2027].forEach(function (a) {
+        var o = document.createElement('option');
+        o.value = a; o.textContent = a;
+        if (a === agora.getFullYear()) o.selected = true;
+        selAno.appendChild(o);
+      });
+      var selMes = document.getElementById('gdoMes');
+      MESES.forEach(function (m, i) {
+        var o = document.createElement('option');
+        o.value = i + 1; o.textContent = m;
+        if (i === agora.getMonth()) o.selected = true;
+        selMes.appendChild(o);
+      });
+      selAno.addEventListener('change', carregarGdo);
+      selMes.addEventListener('change', carregarGdo);
+      document.getElementById('gdoBusca').addEventListener('input', desenharLista);
+      document.getElementById('gdoStatus').addEventListener('change', desenharLista);
+      document.getElementById('btnFecharVisita').addEventListener('click', fecharVisita);
+      document.getElementById('btnVoltarVisita').addEventListener('click', fecharVisita);
+    }
+    carregarGdo();
+  };
+
+  function carregarGdo() {
+    var ano = document.getElementById('gdoAno').value;
+    var mes = document.getElementById('gdoMes').value;
+    document.getElementById('gdoMsg').textContent = 'Carregando...';
+    p4Chamar('getGdo', [P4_TOKEN, ano, mes], function (r) {
+      document.getElementById('gdoMsg').textContent = '';
+      fatos = (r && r.fatos) || [];
+      escopo = { admin: !!(r && r.admin), gpUsuario: (r && r.gpUsuario) || '' };
+      montarEscopo();
+      desenharPainel(r, Number(ano), Number(mes));
+      desenharLista();
+    }, function () {
+      document.getElementById('gdoMsg').textContent = 'Falha ao carregar o GDO. Toque de novo na aba GDO para tentar outra vez.';
+    });
+  }
+
+  function desenharPainel(r, ano, mes) {
+    var ind = (r && r.indicadores) || { mv: 0, cvpa: 0, cvpe: 0, visitasFurto: 0, visitasCV: 0 };
+    document.getElementById('gdoMv').textContent = dois(ind.mv);
+    document.getElementById('gdoCvpa').textContent = dois(ind.cvpa);
+    document.getElementById('gdoCvpe').textContent = dois(ind.cvpe);
+    document.getElementById('gdoVisFurto').textContent = dois(ind.visitasFurto);
+    document.getElementById('gdoVisCv').textContent = dois(ind.visitasCV);
+    document.getElementById('gdoDetTitulo').textContent = 'DETALHAMENTO: CRIMES VIOLENTOS - ' + MESES[mes - 1].toUpperCase() + ' ' + ano;
+    var tb = document.getElementById('gdoDetCorpo');
+    var crimes = (r && r.crimesViolentos) || [];
+    tb.innerHTML = crimes.length ? crimes.map(function (c) {
+      return '<tr><td>' + esc(c.data) + '</td><td>' + esc(c.natureza) + '</td><td>' + esc(c.municipio) + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="gdo-vazio">Nenhum crime violento no mês.</td></tr>';
+    var lista = (r && r.furtosPorMunicipio) || [];
+    var total = lista.reduce(function (s, x) { return s + x.qtd; }, 0);
+    document.getElementById('gdoFurtosTitulo').textContent = 'FURTOS POR MUNICÍPIO (TOTAL: ' + total + ')';
+    var max = lista.length ? lista[0].qtd : 0;
+    document.getElementById('gdoFurtos').innerHTML = lista.length ? lista.map(function (x) {
+      var pct = max ? Math.max(8, Math.round(x.qtd / max * 100)) : 0;
+      return '<div class="gdo-barra"><span class="gdo-barra-nome">' + esc(x.municipio) + '</span>' +
+        '<div class="gdo-barra-trilha"><div class="gdo-barra-fill" style="width:' + pct + '%"><span>' + dois(x.qtd) + '</span></div></div></div>';
+    }).join('') : '<p class="gdo-vazio">Nenhum furto no mês.</p>';
+    var d = new Date();
+    document.getElementById('gdoAtual').textContent = 'Atualização: ' + hojeTxt() + ' ' + dois(d.getHours()) + ':' + dois(d.getMinutes());
+  }
+
+  function atendida(f) { return !!String(f.dataAtendimento || '').trim(); }
+
+  function montarEscopo() {
+    var sel = document.getElementById('gdoGp');
+    var txt = document.getElementById('gdoEscopo');
+    if (escopo.admin) {
+      if (!sel.options.length) {
+        sel.innerHTML = '<option value="">Todos os GPs</option>' + GPS_GDO.map(function (g) {
+          return '<option value="' + g + '">' + g + '</option>';
+        }).join('');
+        sel.addEventListener('change', desenharLista);
+      }
+      sel.style.display = '';
+      txt.textContent = '';
+    } else {
+      sel.style.display = 'none';
+      txt.textContent = escopo.gpUsuario ? 'Mostrando só as visitas do GP ' + escopo.gpUsuario + '.' : '';
+    }
+  }
+
+  function desenharLista() {
+    var busca = (document.getElementById('gdoBusca').value || '').toUpperCase();
+    var status = document.getElementById('gdoStatus').value;
+    var div = document.getElementById('gdoLista');
+    var gpSel = escopo.admin ? (document.getElementById('gdoGp').value || '') : '';
+    var lista = fatos.filter(function (f) {
+      if (gpSel && f.gp !== gpSel) return false;
+      if (status === 'pendentes' && atendida(f)) return false;
+      if (status === 'atendidas' && !atendida(f)) return false;
+      if (busca) {
+        var t = (f.reds + ' ' + f.municipio + ' ' + f.endereco + ' ' + f.natureza).toUpperCase();
+        if (t.indexOf(busca) < 0) return false;
+      }
+      return true;
+    });
+    if (!lista.length) {
+      div.innerHTML = '<p class="gdo-vazio2">Nenhuma visita encontrada.</p>';
+      return;
+    }
+    div.innerHTML = lista.map(function (f) {
+      var at = atendida(f);
+      return '<div class="gdo-item' + (at ? ' ok' : '') + '" data-reds="' + esc(f.reds) + '">' +
+        '<div class="gdo-item-topo"><b>' + esc(f.natureza) + '</b>' +
+        '<span class="gdo-selo ' + (at ? 'ok' : 'pend') + '">' + (at ? 'VISITADA' : 'PENDENTE') + '</span></div>' +
+        '<div class="gdo-item-sub">' + esc(f.municipio) + (f.endereco ? ' · ' + esc(f.endereco) : '') + '</div>' +
+        '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (at ? ' · Visita: ' + esc(f.dataAtendimento) : '') + '</div>' +
+        '</div>';
+    }).join('');
+    div.querySelectorAll('.gdo-item').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var f = fatos.filter(function (x) { return x.reds === el.getAttribute('data-reds'); })[0];
+        if (f) abrirVisita(f);
+      });
+    });
+  }
+
+  function campo(nome, valor) {
+    if (!valor) return '';
+    return '<div class="det-campo"><b>' + nome + '</b>' + esc(valor) + '</div>';
+  }
+
+  function abrirVisita(f) {
+    visitaAtual = f;
+    document.getElementById('visTitulo').textContent = f.natureza;
+    var at = atendida(f);
+    var html = campo('Município', f.municipio) + campo('Endereço', f.endereco) +
+      campo('Data/hora do fato', f.dataHora) + campo('REDS do fato', f.reds) +
+      campo('Unidade do fato', f.unidade);
+    if (at) {
+      html += campo('Data do atendimento', f.dataAtendimento) + campo('Nº do BOS da visita', f.bos) +
+        campo('Responsável pelo lançamento', f.responsavel) +
+        '<p class="gdo-ok-msg">Visita já lançada' + (f.origem === 'SITE' ? ' pelo site' : ' na planilha') + '.</p>';
+    } else {
+      html += '<div class="det-campo"><b>Data do atendimento</b>' +
+        '<input type="date" id="visData" value="' + hojeISO() + '"></div>' +
+        '<div class="det-campo"><b>Nº do BOS da visita</b>' +
+        '<input type="text" id="visBos" placeholder="Ex.: 2026-000000000-001"></div>' +
+        '<div class="det-campo"><b>Responsável</b>' +
+        '<input type="text" id="visResp" value="' + esc((window.P4_USUARIO && P4_USUARIO.nome) || '') + '"></div>' +
+        '<p class="gdo-erro" id="visErro"></p>';
+    }
+    document.getElementById('visCorpo').innerHTML = html;
+    var ac = document.getElementById('visAcoes');
+    ac.innerHTML = '';
+    if (!at) {
+      var b1 = document.createElement('button');
+      b1.textContent = 'Lançar visita';
+      b1.addEventListener('click', salvarVisita);
+      ac.appendChild(b1);
+      var b2 = document.createElement('button');
+      b2.textContent = 'Adicionar ao cartão programa';
+      b2.addEventListener('click', visitaParaCartao);
+      ac.appendChild(b2);
+    }
+    document.getElementById('detalheVisita').classList.add('aberto');
+  }
+
+  function fecharVisita() {
+    document.getElementById('detalheVisita').classList.remove('aberto');
+    visitaAtual = null;
+  }
+
+  function salvarVisita() {
+    if (!visitaAtual) return;
+    var dataISO = document.getElementById('visData').value;
+    var bos = document.getElementById('visBos').value.trim();
+    var resp = document.getElementById('visResp').value.trim();
+    var erro = document.getElementById('visErro');
+    if (!dataISO) { erro.textContent = 'Informe a data do atendimento.'; return; }
+    erro.textContent = '';
+    var dados = { reds: visitaAtual.reds, dataAtendimento: isoParaTxt(dataISO), bos: bos, responsavel: resp };
+    p4Chamar('salvarVisitaGdo', [P4_TOKEN, dados], function () {
+      visitaAtual.dataAtendimento = dados.dataAtendimento;
+      visitaAtual.bos = bos;
+      visitaAtual.responsavel = resp;
+      visitaAtual.origem = 'SITE';
+      fecharVisita();
+      carregarGdo();
+      alert('Visita lançada: ' + dados.reds + ' em ' + dados.dataAtendimento + '.');
+    }, function () {
+      erro.textContent = 'Falha ao salvar. Confira a conexão e tente de novo.';
+    });
+  }
+
+  function visitaParaCartao() {
+    if (!visitaAtual) return;
+    var f = visitaAtual;
+    var texto = 'VISITA TRANQUILIZADORA - ' + f.natureza + ' - ' + f.municipio + (f.endereco ? ' - ' + f.endereco : '') + ' - REDS ' + f.reds;
+    var item = { fonte: 'VISITA', codigo: f.reds, texto: texto, minutos: 60 };
+    if (typeof window.P4_adicionarAoCartao === 'function') {
+      var ok = window.P4_adicionarAoCartao(item, hojeISO());
+      if (!ok) { alert('Essa visita já está no Cartão Programa nesse dia.'); return; }
+      var cData = document.getElementById('cData');
+      if (cData) cData.value = hojeISO();
+      fecharVisita();
+      mostrarPagina('gestao');
+      var btn = document.querySelector('.abas button[data-aba="cartao"]');
+      if (btn) btn.click();
+    } else {
+      alert('Não foi possível adicionar agora. Recarregue a página e tente de novo.');
+    }
+  }
+})();
