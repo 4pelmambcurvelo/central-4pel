@@ -24,8 +24,9 @@
 
   /* ------------------------------ mapa ------------------------------ */
 
-  var mapa = L.map('mapa', { renderer: L.canvas(), preferCanvas: true })
+  var mapa = L.map('mapa', { renderer: L.canvas(), preferCanvas: true, zoomControl: false })
               .setView([-18.4, -44.6], 8);
+  L.control.zoom({ position: 'bottomleft' }).addTo(mapa);
   var fundos = {
     mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; OpenStreetMap'
@@ -824,6 +825,8 @@
       }
       if (balcaoSemLocal_(bAch) && situacaoFiltro() !== 'semlocal') {
         document.getElementById('selSituacao').value = 'semlocal';
+        var selDB = document.getElementById('selDemandas');
+        if (selDB && selDB.value !== 'todas' && selDB.value !== '') { selDB.value = 'todas'; aplicarTipoDemanda(); }
         desenhar(false);
       }
       var mb = marcadoresBalcao[bAch.protocolo];
@@ -860,6 +863,8 @@
       }
       if (oficioSemLocal_(oAch) && situacaoFiltro() !== 'semlocal') {
         document.getElementById('selSituacao').value = 'semlocal';
+        var selDO = document.getElementById('selDemandas');
+        if (selDO && selDO.value !== 'todas' && selDO.value !== '') { selDO.value = 'todas'; aplicarTipoDemanda(); }
         desenhar(false);
       }
       var mo = null, moIx = -1;
@@ -887,9 +892,16 @@
   document.getElementById('selSituacao').addEventListener('change', function () {
     var avS = document.getElementById('aviso');
     if (avS) avS.style.display = 'none';
+    if (this.value === 'semlocal') {
+      var selD = document.getElementById('selDemandas');
+      if (selD && selD.value !== 'todas' && selD.value !== '') { selD.value = 'todas'; aplicarTipoDemanda(); }
+    }
     if (grupSelecionado) desenhar(false);
     if (this.value === 'semlocal' && grupSelecionado && grupSelecionado !== 'TODOS' && SEDES[grupSelecionado]) {
-      mapa.flyTo(SEDES[grupSelecionado], 13);
+      var sedeFly = SEDES[grupSelecionado];
+      setTimeout(function () {
+        if (situacaoFiltro() === 'semlocal') mapa.flyTo(sedeFly, 13);
+      }, 500);
     }
   });
   document.getElementById('chkLimites').addEventListener('change', function () {
