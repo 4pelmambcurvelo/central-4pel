@@ -63,6 +63,12 @@
     document.getElementById('gdoDash').style.display = v === 'painel' ? '' : 'none';
     document.getElementById('gdoControle').style.display = v === 'visitas' ? '' : 'none';
     document.getElementById('gdoBtnVisitas').textContent = v === 'painel' ? '🚔 VISITAS TRANQUILIZADORAS' : '📊 VOLTAR AO PAINEL';
+    var painel = document.querySelector('.gdo-painel');
+    if (painel) painel.style.minHeight = v === 'visitas' ? 'auto' : '';
+    if (v === 'visitas') {
+      var c = document.getElementById('gdoControle');
+      if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' });
+    }
   }
 
   function carregarGdo() {
