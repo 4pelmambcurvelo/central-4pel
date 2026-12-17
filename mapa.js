@@ -64,7 +64,18 @@
   };
   var cartaoDoMapa = {};
   var emAtendimento = {};
+  var emHistorico = {};
   function emAnd_(chave) { return emAtendimento[chave] || null; }
+  function historicoHtml_(chave) {
+    var hs = emHistorico[chave] || [];
+    if (!hs.length) return '';
+    if (hs.length === 1 && emAnd_(chave)) return '';
+    var partes = hs.map(function (r) {
+      var eq = String(r.equipe || '').replace(/^Comandante:\s*/, '');
+      return dataBR_(r.data) + (eq ? ' (' + esc(eq) + ')' : '');
+    });
+    return '<b>Histórico no cartão:</b> ' + partes.join(' · ') + '<br>';
+  }
   function dataBR_(iso) {
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
@@ -74,8 +85,17 @@
     google.script.run
       .withSuccessHandler(function (lista) {
         emAtendimento = {};
+        emHistorico = {};
         (lista || []).forEach(function (r) {
-          if (r.fonte && r.codigo) emAtendimento[r.fonte + ':' + r.codigo] = r;
+          if (r.fonte && r.codigo) {
+            var ch = r.fonte + ':' + r.codigo;
+            if (!emHistorico[ch]) emHistorico[ch] = [];
+            emHistorico[ch].push(r);
+          }
+        });
+        Object.keys(emHistorico).forEach(function (ch) {
+          emHistorico[ch].sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
+          emAtendimento[ch] = emHistorico[ch][emHistorico[ch].length - 1];
         });
         if (grupSelecionado) desenhar(false);
       })
@@ -293,10 +313,67 @@
     return el ? el.value : '';
   }
 
+  /* ----- agrupamento: várias demandas na mesma coordenada ----- */
+  var grupoSeq = 0;
+  var grupoMarkers = {};
+  function agrupar_(lista) {
+    var grupos = {}, ordem = [];
+    lista.forEach(function (it) {
+      var k = it.lat.toFixed(5) + ',' + it.lng.toFixed(5);
+      if (!grupos[k]) { grupos[k] = []; ordem.push(k); }
+      grupos[k].push(it);
+    });
+    return ordem.map(function (k) { return grupos[k]; });
+  }
+  function marcadorGrupo_(itens, lat, lng, corTipo) {
+    var cor = corTipo;
+    if (itens.some(function (i) { return i.andamento; })) cor = '#ef6c00';
+    else if (!itens.some(function (i) { return i.pendente; })) cor = '#2E7A4F';
+    var gid = 'g' + (++grupoSeq);
+    var icone = L.divIcon({
+      className: '',
+      html: '<div style="width:26px;height:26px;border-radius:50%;background:' + cor + ';border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);color:#fff;font:bold 13px sans-serif;display:flex;align-items:center;justify-content:center">' + itens.length + '</div>',
+      iconSize: [26, 26], iconAnchor: [13, 13]
+    });
+    var m = L.marker([lat, lng], { icon: icone });
+    m._grupo = { id: gid, itens: itens };
+    grupoMarkers[gid] = m;
+    var h = '<div style="font-size:13px;line-height:1.5;max-height:300px;overflow-y:auto"><b>' + itens.length + ' demandas neste local</b>';
+    itens.forEach(function (it, ix) {
+      h += '<div style="margin-top:6px">' + esc(it.rotulo) + '<br><button class="acao" onclick="p4GrupoAbrir(\'' + gid + '\',' + ix + ')">Abrir esta demanda</button></div>';
+    });
+    h += '</div>';
+    m._grupoHtml = h;
+    m.bindPopup(h, { maxWidth: 320 });
+    return m;
+  }
+  window.p4GrupoAbrir = function (gid, ix) {
+    var m = grupoMarkers[gid];
+    if (!m || !m._grupo || !m._grupo.itens[ix]) return;
+    var it = m._grupo.itens[ix];
+    if (it.ponto) { m._ponto = it.ponto; carregarDocs(it.ponto); }
+    m.getPopup().setContent(it.html + '<div style="margin-top:6px"><button class="acao" onclick="p4GrupoVoltar(\'' + gid + '\')">← Voltar à lista do local</button></div>');
+  };
+  window.p4GrupoVoltar = function (gid) {
+    var m = grupoMarkers[gid];
+    if (!m) return;
+    if (m._grupo.itens[0] && m._grupo.itens[0].ponto) m._ponto = m._grupo.itens[0].ponto;
+    m.getPopup().setContent(m._grupoHtml);
+  };
+  function idxGrupoChave_(m, chave) {
+    if (!m._grupo) return -1;
+    var ix = -1;
+    m._grupo.itens.forEach(function (it, i) {
+      if (ix < 0 && chave && (it.chave === chave || it.chave.indexOf(chave) === 0)) ix = i;
+    });
+    return ix;
+  }
+
   function desenhar(ajustarMapa) {
     mapa.invalidateSize();
     camadaPontos.clearLayers();
     camadaPoligonal.clearLayers();
+    grupoMarkers = {};
     marcadores = {};
     desenharBalcao();
     desenharMpPj();
@@ -306,6 +383,7 @@
     var anosSel = anosSelecionados();
     var nPend = 0, nAtend = 0;
     var exibidos = [];
+    var paraMapaMc = [];
 
     pontos.forEach(function (p) {
       if (grupSelecionado !== 'TODOS' && p.grupamento !== grupSelecionado) return;
@@ -317,14 +395,6 @@
       if (p.atendido) nAtend++; else nPend++;
       exibidos.push(p);
 
-      var m = L.circleMarker([p.lat, p.lng], {
-        radius: 6,
-        color: '#ffffff',
-        weight: 1.5,
-        fillColor: p.atendido ? COR_ATENDIDO : (eaMc ? '#ef6c00' : COR_PENDENTE),
-        fillOpacity: 0.9
-      });
-      m._ponto = p;
       if (!p.atendido) {
         registrarCartaoMapa('MC:' + p.geocod, {
           fonte: 'MC', codigo: p.geocod, gp: p.grupamento || '', municipio: p.municipio || '', endereco: '', assunto: '',
@@ -332,15 +402,36 @@
           minutos: 60
         });
       }
-      if (p.geocod) {
-        m.bindTooltip(p.geocod, {
-          permanent: true, direction: 'top', offset: [0, -6],
-          className: 'rotulo-mc'
+      paraMapaMc.push({
+        tipo: 'MC', chave: String(p.geocod || '').toUpperCase(),
+        lat: p.lat, lng: p.lng, ponto: p,
+        rotulo: 'MC ' + (p.geocod || '') + ' — ' + (p.atendido ? 'Atendido' : (eaMc ? 'Em atendimento' : 'Pendente')) + (p.municipio ? ' · ' + p.municipio : ''),
+        html: htmlPopup(p),
+        pendente: !p.atendido && !eaMc, andamento: !!eaMc && !p.atendido
+      });
+    });
+
+    agrupar_(paraMapaMc).forEach(function (g) {
+      if (g.length === 1) {
+        var it0 = g[0], p0 = it0.ponto;
+        var m = L.circleMarker([p0.lat, p0.lng], {
+          radius: 6, color: '#ffffff', weight: 1.5,
+          fillColor: p0.atendido ? COR_ATENDIDO : (emAnd_('MC:' + p0.geocod) ? '#ef6c00' : COR_PENDENTE),
+          fillOpacity: 0.9
         });
-        marcadores[p.geocod.toUpperCase()] = m;
+        m._ponto = p0;
+        if (p0.geocod) {
+          m.bindTooltip(p0.geocod, { permanent: true, direction: 'top', offset: [0, -6], className: 'rotulo-mc' });
+          marcadores[p0.geocod.toUpperCase()] = m;
+        }
+        m.bindPopup(it0.html, { maxWidth: 320 });
+        m.addTo(camadaPontos);
+      } else {
+        var mg = marcadorGrupo_(g, g[0].lat, g[0].lng, COR_PENDENTE);
+        mg._ponto = g[0].ponto;
+        g.forEach(function (it) { if (it.chave) marcadores[it.chave] = mg; });
+        mg.addTo(camadaPontos);
       }
-      m.bindPopup(htmlPopup(p), { maxWidth: 320 });
-      m.addTo(camadaPontos);
     });
 
     var nAndTot = 0;
@@ -515,8 +606,9 @@
     linha('Auto de infração', p.ai);
     var eaP = emAnd_('MC:' + p.geocod);
     if (eaP && !p.atendido) linha('Em atendimento', 'Cartão programa de ' + dataBR_(eaP.data) + (eaP.equipe ? ' — Equipe: ' + eaP.equipe : ''));
+    var histP = historicoHtml_('MC:' + p.geocod);
     return '<div class="popup-mc"><b class="geocod">' + esc(p.geocod || '(sem GEOCOD)') +
-           '</b><table>' + linhas + '</table>' +
+           '</b><table>' + linhas + '</table>' + (histP ? '<div style="margin-top:4px">' + histP + '</div>' : '') +
            '<div style="margin-top:7px"><a href="https://www.google.com/maps/dir/?api=1&destination=' +
            p.lat + ',' + p.lng + '" target="_blank" rel="noopener"><b>Traçar rota até o ponto</b></a></div>' +
            (p.atendido ? '' : '<button class="acao" onclick="adicionarCartaoDoMapa(\'MC:' + esc(p.geocod) + '\')">Adicionar ao cartão programa</button>') +
@@ -654,7 +746,14 @@
         if (k.indexOf(termo) === 0) { alvo = marcadores[k]; break; }
       }
     }
-    if (alvo) { irAoMarcador(alvo); return; }
+    if (alvo) {
+      irAoMarcador(alvo);
+      if (alvo._grupo) {
+        var ixA = idxGrupoChave_(alvo, termo);
+        if (ixA >= 0) setTimeout(function () { p4GrupoAbrir(alvo._grupo.id, ixA); }, 1400);
+      }
+      return;
+    }
 
     /* Balcão — por protocolo */
     var bAch = null;
@@ -666,7 +765,14 @@
       if (selD && selD.value !== 'todas' && selD.value !== 'balcao') { selD.value = 'balcao'; aplicarTipoDemanda(); }
       if (grupSelecionado !== 'TODOS' && bAch.gp !== grupSelecionado) selecionarGrupamento(bAch.gp, false);
       var mb = marcadoresBalcao[bAch.protocolo];
-      if (mb) { irAoMarcador(mb); return; }
+      if (mb) {
+        irAoMarcador(mb);
+        if (mb._grupo) {
+          var ixB = idxGrupoChave_(mb, bAch.protocolo);
+          if (ixB >= 0) setTimeout(function () { p4GrupoAbrir(mb._grupo.id, ixB); }, 1400);
+        }
+        return;
+      }
     }
 
     /* Ofícios MP/PJ — por número */
@@ -680,11 +786,19 @@
       var selD2 = document.getElementById('selDemandas');
       if (selD2 && selD2.value !== 'todas' && selD2.value !== 'mppj') { selD2.value = 'mppj'; aplicarTipoDemanda(); }
       if (grupSelecionado !== 'TODOS' && oAch.gp !== grupSelecionado) selecionarGrupamento(oAch.gp, false);
-      var mo = null;
+      var mo = null, moIx = -1;
       camadaMpPj.eachLayer(function (l) {
         if (l._demanda && l._demanda.tipo === 'OFICIO' && String(l._demanda.chave) === String(oAch.linha)) mo = l;
+        if (!mo && l._grupo) {
+          var ix = idxGrupoChave_(l, String(oAch.linha));
+          if (ix >= 0) { mo = l; moIx = ix; }
+        }
       });
-      if (mo) { irAoMarcador(mo); return; }
+      if (mo) {
+        irAoMarcador(mo);
+        if (moIx >= 0) setTimeout(function () { p4GrupoAbrir(mo._grupo.id, moIx); }, 1400);
+        return;
+      }
     }
 
     naoAchou();
@@ -862,6 +976,7 @@
     h += '<b>Status:</b> ' + esc(b.status || 'Recebida') + '<br>';
     var eaB = emAnd_('BALCÃO:' + b.protocolo);
     if (eaB && b.status !== 'Atendida') h += '<b>Em atendimento:</b> cartão programa de ' + dataBR_(eaB.data) + (eaB.equipe ? '<br><b>Equipe:</b> ' + esc(eaB.equipe) : '') + '<br>';
+    h += historicoHtml_('BALCÃO:' + b.protocolo);
     if (b.dataAtendimento) {
       h += '<b>Atendimento:</b> ' + esc(b.dataAtendimento) +
         (b.resultado ? ' — ' + esc(b.resultado) : '') +
@@ -901,6 +1016,7 @@
   function desenharBalcao() {
     camadaBalcao.clearLayers();
     marcadoresBalcao = {};
+    var paraMapaBc = [];
     if (!grupSelecionado) {
       return;
     }
@@ -931,17 +1047,34 @@
             });
           }
           if (lat !== null && lng !== null) {
-            var m = L.circleMarker([lat, lng], {
-              radius: 7, color: '#ffffff', weight: 1.5,
-              fillColor: b.status === 'Atendida' ? '#2E7A4F' : (emAnd_('BALCÃO:' + b.protocolo) ? '#ef6c00' : '#6a1b9a'),
-              fillOpacity: origem === 'SEDE' ? 0.65 : 0.9,
-              dashArray: origem === 'SEDE' ? '4 3' : null
+            var eaBx = emAnd_('BALCÃO:' + b.protocolo);
+            paraMapaBc.push({
+              tipo: 'BALCAO', chave: b.protocolo, item: b, lat: lat, lng: lng, origem: origem,
+              rotulo: b.protocolo + ' — ' + (b.status || 'Recebida') + (b.assunto ? ' · ' + b.assunto : ''),
+              html: htmlPopupBalcao(b, lat, lng, origem),
+              pendente: b.status !== 'Atendida' && !eaBx, andamento: !!eaBx && b.status !== 'Atendida'
             });
-            m.bindPopup(htmlPopupBalcao(b, lat, lng, origem), { maxWidth: 320 });
-            m._demanda = { tipo: 'BALCAO', chave: b.protocolo, gp: b.gp };
-            m.addTo(camadaBalcao);
-            marcadoresBalcao[b.protocolo] = m;
           }
+    });
+    agrupar_(paraMapaBc).forEach(function (g) {
+      if (g.length === 1) {
+        var it0 = g[0], b0 = it0.item;
+        var m = L.circleMarker([it0.lat, it0.lng], {
+          radius: 7, color: '#ffffff', weight: 1.5,
+          fillColor: b0.status === 'Atendida' ? '#2E7A4F' : (emAnd_('BALCÃO:' + b0.protocolo) ? '#ef6c00' : '#6a1b9a'),
+          fillOpacity: it0.origem === 'SEDE' ? 0.65 : 0.9,
+          dashArray: it0.origem === 'SEDE' ? '4 3' : null
+        });
+        m.bindPopup(it0.html, { maxWidth: 320 });
+        m._demanda = { tipo: 'BALCAO', chave: b0.protocolo, gp: b0.gp };
+        m.addTo(camadaBalcao);
+        marcadoresBalcao[b0.protocolo] = m;
+      } else {
+        var mg = marcadorGrupo_(g, g[0].lat, g[0].lng, '#6a1b9a');
+        mg._demanda = { tipo: 'GRUPO', chave: '', gp: g[0].item.gp };
+        g.forEach(function (it) { marcadoresBalcao[it.chave] = mg; });
+        mg.addTo(camadaBalcao);
+      }
     });
     desenharPainelBalcao();
   }
@@ -1260,6 +1393,7 @@
     h += '<b>Status:</b> ' + esc(o.status) + '<br>';
     var eaO = emAnd_('OFÍCIO:' + o.numero);
     if (eaO && o.status !== 'Concluído') h += '<b>Em atendimento:</b> cartão programa de ' + dataBR_(eaO.data) + (eaO.equipe ? '<br><b>Equipe:</b> ' + esc(eaO.equipe) : '') + '<br>';
+    h += historicoHtml_('OFÍCIO:' + o.numero);
     if (o.sintese) h += '<b>Síntese:</b> ' + esc(o.sintese) + '<br>';
     if (o.prazo) h += '<b>Prazo:</b> ' + esc(o.prazo) + '<br>';
     if (o.endereco) h += '<b>Local:</b> ' + esc(o.endereco) + '<br>';
@@ -1279,6 +1413,7 @@
   function desenharMpPj() {
     if (typeof camadaMpPj === 'undefined') return;
     camadaMpPj.clearLayers();
+    var paraMapaOf = [];
     if (!grupSelecionado) return;
     var sitO = situacaoFiltro();
     oficiosItens.forEach(function (o) {
@@ -1300,15 +1435,31 @@
           minutos: 60
         });
       }
-      var m = L.circleMarker([lat, lng], {
-        radius: 7, color: '#ffffff', weight: 1.5,
-        fillColor: o.status === 'Concluído' ? '#2E7A4F' : (emAnd_('OFÍCIO:' + o.numero) ? '#ef6c00' : '#1565c0'),
-        fillOpacity: aprox ? 0.65 : 0.9,
-        dashArray: aprox ? '4 3' : null
+      var eaOx = emAnd_('OFÍCIO:' + o.numero);
+      paraMapaOf.push({
+        tipo: 'OFICIO', chave: String(o.linha), item: o, lat: lat, lng: lng, aprox: aprox,
+        rotulo: (o.orgao || '') + ' ' + o.numero + ' — ' + o.status,
+        html: htmlPopupOficio(o, lat, lng, aprox),
+        pendente: o.status !== 'Concluído' && !eaOx, andamento: !!eaOx && o.status !== 'Concluído'
       });
-      m.bindPopup(htmlPopupOficio(o, lat, lng, aprox), { maxWidth: 320 });
-      m._demanda = { tipo: 'OFICIO', chave: String(o.linha), gp: o.gp };
-      m.addTo(camadaMpPj);
+    });
+    agrupar_(paraMapaOf).forEach(function (g) {
+      if (g.length === 1) {
+        var it0 = g[0], o0 = it0.item;
+        var m = L.circleMarker([it0.lat, it0.lng], {
+          radius: 7, color: '#ffffff', weight: 1.5,
+          fillColor: o0.status === 'Concluído' ? '#2E7A4F' : (emAnd_('OFÍCIO:' + o0.numero) ? '#ef6c00' : '#1565c0'),
+          fillOpacity: it0.aprox ? 0.65 : 0.9,
+          dashArray: it0.aprox ? '4 3' : null
+        });
+        m.bindPopup(it0.html, { maxWidth: 320 });
+        m._demanda = { tipo: 'OFICIO', chave: String(o0.linha), gp: o0.gp };
+        m.addTo(camadaMpPj);
+      } else {
+        var mg = marcadorGrupo_(g, g[0].lat, g[0].lng, '#1565c0');
+        mg._demanda = { tipo: 'GRUPO', chave: '', gp: g[0].item.gp };
+        mg.addTo(camadaMpPj);
+      }
     });
   }
   function abrirOficioDoMapa(linha) {
