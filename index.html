@@ -720,7 +720,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     <!-- ============ CARGA HORÁRIA ============ -->
     <div class="aba" id="aba-horas">
       <label for="mesHoras">Mês</label>
-      <input type="month" id="mesHoras">
+      <input type="month" id="mesHoras" min="2026-01">
       <button class="btn" id="btnCarregarHoras">Carregar</button>
       <div class="msg" id="msgHoras"></div>
       <div class="grade-wrap"><table class="grade" id="gradeHoras"></table></div>
@@ -734,6 +734,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
           <option value="PREMIO">Férias-prêmio</option>
           <option value="LICENCA">Licença</option>
           <option value="FOLGA">Folga</option>
+          <option value="FERIADO">Feriado</option>
           <option value="ATESTADO">Atestado</option>
           <option value="CURSO">Curso</option>
           <option value="VIAGEM">Viagem a serviço</option>
@@ -753,6 +754,15 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <button class="btn perigo" id="btnApagarDia">Apagar lançamento</button>
         <button class="btn sec" id="btnFecharDia">Fechar</button>
         <div class="erro" id="erroDia"></div>
+      </div>
+      <div class="editor" id="editorSaldo" style="display:none">
+        <h3 id="editorSaldoTitulo">Saldo anterior</h3>
+        <p class="sub">Saldo na abertura do ano: entra no cálculo de janeiro e reflete nos meses seguintes. Só o administrador edita.</p>
+        <label for="saldoBaseValor">Saldo anterior (horas)</label>
+        <input type="number" id="saldoBaseValor" step="0.01" style="width:100%;">
+        <button class="btn" id="btnSalvarSaldoBase">Salvar</button>
+        <button class="btn sec" id="btnFecharSaldoBase">Fechar</button>
+        <div class="erro" id="erroSaldoBase"></div>
       </div>
     </div>
 
@@ -971,19 +981,14 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
     <!-- ============ CARTÃO PROGRAMA ============ -->
     <div class="aba" id="aba-cartao">
-      <div class="tres">
+      <div class="duas">
         <div><label for="cData">Data</label><input type="date" id="cData" style="width:100%;"></div>
-        <div><label for="cTipo">Tipo</label>
-          <select id="cTipo" style="width:100%;"><option value="ORDINARIA">Ordinária</option><option value="EXTRAORDINARIA">Extraordinária</option></select></div>
-        <div><label for="cViatura">Viatura</label><select id="cViatura" style="width:100%;"></select></div>
+        <div><label for="cComandante">Comandante da equipe</label><select id="cComandante" style="width:100%;"></select></div>
       </div>
       <div class="duas">
         <div><label for="cInicio">Início do turno</label><input type="time" id="cInicio" value="07:00" style="width:100%;"></div>
         <div><label for="cFim">Fim do turno</label><input type="time" id="cFim" value="17:00" style="width:100%;"></div>
       </div>
-      <label>Guarnição (marque os militares — as funções são definidas pela antiguidade)</label>
-      <div id="cEquipe"></div>
-      <div class="msg" id="cFuncoes"></div>
       <label for="cBuscaProtocolo">Adicionar demanda — buscar pelo protocolo/código</label>
       <input type="text" id="cBuscaProtocolo" style="width:100%;" placeholder="Ex.: 3177, 24142122668, gpcurvelo26-001">
       <button class="btn sec" id="btnBuscarDemanda">Buscar demanda</button>
@@ -998,13 +1003,6 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <label for="cManualMin">Minutos</label>
         <input type="number" id="cManualMin" value="60">
         <button class="btn sec" id="btnManual">Adicionar à lista</button>
-      </div>
-      <div class="editor" id="blocoDeslocamento" style="display:none">
-        <h3>Deslocamento (extraordinária)</h3>
-        <label for="cDeslocTexto">Texto</label>
-        <input type="text" id="cDeslocTexto" style="width:100%;" placeholder="Ex.: DESLOCAMENTO PARA TRÊS MARIAS">
-        <label for="cDeslocMin">Minutos</label>
-        <input type="number" id="cDeslocMin" value="60">
       </div>
       <button class="btn" id="btnGerarCartao">Gerar cartão programa</button>
       <div class="erro" id="erroCartao"></div>
@@ -1242,6 +1240,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   <div class="caixa">
     <h3>Adicionar ao cartão programa</h3>
     <p>Para qual dia é o atendimento?</p>
+    <label for="cartaoComandante" style="display:block;font-size:13px;margin-bottom:3px;">Comandante da equipe</label>
+    <select id="cartaoComandante" style="width:100%;padding:8px;font-size:14px;border:1px solid #b9b3a4;border-radius:6px;background:#fff;color:#222;box-sizing:border-box;margin-bottom:10px;"></select>
     <div id="diasCartao"></div>
     <button class="btn-sec" id="btnCancelarDiaCartao">Cancelar</button>
   </div>
@@ -1249,8 +1249,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=20"></script>
-<script src="gestao.js?v=11"></script>
+<script src="mapa.js?v=21"></script>
+<script src="gestao.js?v=15"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>

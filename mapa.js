@@ -84,9 +84,51 @@
   }
   function registrarCartaoMapa(chave, item) { cartaoDoMapa[chave] = item; }
   var cartaoChavePendente = null;
+  var efetivoPorGpCache = {};
+  function rankPg_(pg) {
+    pg = String(pg || '');
+    if (pg.indexOf('Ten') >= 0) return 1;
+    if (pg.indexOf('1º Sgt') >= 0) return 2;
+    if (pg.indexOf('2º Sgt') >= 0) return 3;
+    if (pg.indexOf('3º Sgt') >= 0) return 4;
+    if (pg.indexOf('Cb') >= 0) return 5;
+    if (pg.indexOf('Sd') >= 0) return 6;
+    return 7;
+  }
+  function preencherComandanteCartao(gpNome) {
+    var sel = document.getElementById('cartaoComandante');
+    if (!sel) return;
+    sel.innerHTML = '';
+    var op0 = document.createElement('option');
+    op0.value = '';
+    op0.textContent = 'Definir no cartão programa';
+    sel.appendChild(op0);
+    var lista = efetivoPorGpCache[gpNome];
+    if (!lista) {
+      google.script.run
+        .withSuccessHandler(function (todos) {
+          var l = (todos || []).filter(function (m) { return m.gp === gpNome && m.ativo; })
+            .sort(function (a, b) { return rankPg_(a.pg) - rankPg_(b.pg); })
+            .map(function (m) { return m.pg + ' ' + m.nome; });
+          efetivoPorGpCache[gpNome] = l;
+          if (cartaoChavePendente && cartaoDoMapa[cartaoChavePendente] &&
+              cartaoDoMapa[cartaoChavePendente].gp === gpNome) preencherComandanteCartao(gpNome);
+        })
+        .withFailureHandler(function () {})
+        .getEfetivo(TOKEN, '');
+      return;
+    }
+    lista.forEach(function (nome) {
+      var op = document.createElement('option');
+      op.value = nome;
+      op.textContent = nome;
+      sel.appendChild(op);
+    });
+  }
   function adicionarCartaoDoMapa(chave) {
     if (!cartaoDoMapa[chave]) return;
     cartaoChavePendente = chave;
+    preencherComandanteCartao(cartaoDoMapa[chave].gp || grupSelecionado || '');
     montarDiasCartao();
     document.getElementById('modalDataCartao').style.display = 'flex';
   }
@@ -111,6 +153,8 @@
     var item = cartaoDoMapa[cartaoChavePendente];
     document.getElementById('modalDataCartao').style.display = 'none';
     if (!item) return;
+    var selCmd = document.getElementById('cartaoComandante');
+    item.comandante = selCmd ? selCmd.value : '';
     if (typeof window.P4_adicionarAoCartao === 'function') {
       var ok = window.P4_adicionarAoCartao(item, iso);
       if (ok) {
@@ -283,7 +327,7 @@
       m._ponto = p;
       if (!p.atendido) {
         registrarCartaoMapa('MC:' + p.geocod, {
-          fonte: 'MC', codigo: p.geocod, municipio: p.municipio || '', endereco: '', assunto: '',
+          fonte: 'MC', codigo: p.geocod, gp: p.grupamento || '', municipio: p.municipio || '', endereco: '', assunto: '',
           texto: 'ATENDIMENTO DE MONITORAMENTO AMBIENTAL MC ' + p.geocod + ', ' + String(p.municipio || '').toUpperCase(),
           minutos: 60
         });
@@ -879,7 +923,7 @@
           }
           if (b.status !== 'Atendida') {
             registrarCartaoMapa('BALCAO:' + b.protocolo, {
-              fonte: 'BALCÃO', codigo: b.protocolo, municipio: b.municipio || '',
+              fonte: 'BALCÃO', codigo: b.protocolo, gp: b.gp || '', municipio: b.municipio || '',
               endereco: b.endereco || '', assunto: b.assunto || '',
               texto: 'ATENDER DENUNCIA DE BALCÃO ' + b.protocolo + ' (' + String(b.assunto || '').toUpperCase() + '), ' +
                 (b.endereco || '') + ' - ' + String(b.municipio || '').toUpperCase(),
@@ -1249,7 +1293,7 @@
       }
       if (o.status !== 'Concluído') {
         registrarCartaoMapa('OFICIO:' + o.linha, {
-          fonte: 'OFÍCIO', codigo: o.numero, municipio: '', endereco: o.endereco || '', assunto: o.orgao || '',
+          fonte: 'OFÍCIO', codigo: o.numero, gp: o.gp || '', municipio: '', endereco: o.endereco || '', assunto: o.orgao || '',
           texto: 'ATENDER OFÍCIO ' + (o.orgao || '') + ' Nº ' + o.numero +
             (o.endereco ? ' - ' + o.endereco : '') + ' - GP ' + String(o.gp || '').toUpperCase(),
           minutos: 60

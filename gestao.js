@@ -239,7 +239,7 @@
   });
 
   /* ---------------- carga horária ---------------- */
-  var ABREV = { FERIAS: 'FER', PREMIO: 'FPR', LICENCA: 'LIC', FOLGA: 'FOL', ATESTADO: 'ATE', CURSO: 'CUR', VIAGEM: 'VIA', OUTRO: 'OUT' };
+  var ABREV = { FERIAS: 'FER', FERIADO: 'FRD', PREMIO: 'FPR', LICENCA: 'LIC', FOLGA: 'FOL', ATESTADO: 'ATE', CURSO: 'CUR', VIAGEM: 'VIA', OUTRO: 'OUT' };
 
   function carregarHoras() {
     var anoMes = document.getElementById('mesHoras').value;
@@ -262,8 +262,45 @@
 
   function desenharGrade(r) {
     var t = document.getElementById('gradeHoras');
-    var h = '<tr><th class="nome">Militar</th>';
-    for (var d = 1; d <= r.diasNoMes; d++) h += '<th>' + d + '</th>';
+    var am = String(document.getElementById('mesHoras').value || '').split('-');
+    var anoG = Number(am[0]), mesG = Number(am[1]) - 1;
+    var LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    var FERIADOS_FIXOS = { '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '09-07': 'Independência', '10-12': 'N. Sra. Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Consciência Negra', '12-25': 'Natal' };
+    function pascoa_(ano) {
+      var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4,
+        f = Math.floor((b + 8) / 25), gg = Math.floor((b - f + 1) / 3), hh = (19 * a + b - d - gg + 15) % 30,
+        ii = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * ii - hh - k) % 7,
+        mm = Math.floor((a + 11 * hh + 22 * l) / 451), mes = Math.floor((hh + l - 7 * mm + 114) / 31),
+        dia = ((hh + l - 7 * mm + 114) % 31) + 1;
+      return new Date(ano, mes - 1, dia);
+    }
+    function feriadoNome_(ano, mes, dia) {
+      var chave = ('0' + (mes + 1)).slice(-2) + '-' + ('0' + dia).slice(-2);
+      if (FERIADOS_FIXOS[chave]) return FERIADOS_FIXOS[chave];
+      var p = pascoa_(ano);
+      var alvo = new Date(ano, mes, dia).getTime();
+      var moveis = [[-48, 'Carnaval'], [-47, 'Carnaval'], [-2, 'Sexta-feira Santa'], [60, 'Corpus Christi']];
+      for (var i = 0; i < moveis.length; i++) {
+        var dt = new Date(p.getFullYear(), p.getMonth(), p.getDate() + moveis[i][0]);
+        if (dt.getTime() === alvo) return moveis[i][1];
+      }
+      return '';
+    }
+    var h = '<tr><th class="nome"></th>';
+    for (var dw = 1; dw <= r.diasNoMes; dw++) {
+      var ds = new Date(anoG, mesG, dw).getDay();
+      var fds = (ds === 0 || ds === 6);
+      var fn = feriadoNome_(anoG, mesG, dw);
+      h += '<th title="' + (fn || '') + '" style="font-size:9px;' +
+        (fn ? 'color:#fff;background:#B3261E;' : (fds ? 'color:#B3261E;' : 'color:#6b675f;')) + '">' +
+        LETRAS[ds] + (fn ? '•' : '') + '</th>';
+    }
+    h += '<th></th><th></th><th></th><th></th><th></th><th></th></tr>';
+    h += '<tr><th class="nome">Militar</th>';
+    for (var d = 1; d <= r.diasNoMes; d++) {
+      var fn2 = feriadoNome_(anoG, mesG, d);
+      h += '<th title="' + (fn2 || '') + '"' + (fn2 ? ' style="color:#B3261E;"' : '') + '>' + d + '</th>';
+    }
     h += '<th>DV</th><th>Saldo ant.</th><th>Total</th><th>Prev.</th><th>Sit.</th><th>Saldo reman.</th></tr>';
     r.militares.forEach(function (m) {
       h += '<tr><td class="nome">' + esc(m.pg) + ' ' + esc(m.nome.split(' ').slice(0, 2).join(' ')) + '</td>';
@@ -279,8 +316,14 @@
         h += '<td class="' + cls + '" data-mat="' + esc(m.matricula) + '" data-nome="' +
           esc(m.pg + ' ' + m.nome) + '" data-dia="' + d + '">' + txt + '</td>';
       }
-      h += '<td>' + m.diasValidos + '</td><td>' + fmtSaldo(m.saldoAnterior) +
-        '</td><td class="resumo">' + fmtNum(m.total) +
+      var ehAdm = !!(window.P4_USER && window.P4_USER.admin);
+      var celSaldo = ehAdm
+        ? '<td class="dia saldo-edit" data-mat="' + esc(m.matricula) + '" data-nome="' +
+          esc(m.pg + ' ' + m.nome) + '" data-base="' + (m.saldoBaseAno || 0) +
+          '" title="Editar o saldo anterior (abertura do ano)">' + fmtSaldo(m.saldoAnterior) + ' ✎</td>'
+        : '<td>' + fmtSaldo(m.saldoAnterior) + '</td>';
+      h += '<td>' + m.diasValidos + '</td>' + celSaldo +
+        '<td class="resumo">' + fmtNum(m.total) +
         '</td><td>' + fmtNum(m.previsao) + '</td><td class="' + m.situacao + '">' +
         m.situacao + '</td><td class="resumo">' + fmtSaldo(m.saldo) + '</td></tr>';
     });
@@ -289,6 +332,12 @@
       td.addEventListener('click', function () {
         abrirEditorDia(td.getAttribute('data-mat'), td.getAttribute('data-nome'),
           Number(td.getAttribute('data-dia')), r);
+      });
+    });
+    t.querySelectorAll('td.saldo-edit').forEach(function (td) {
+      td.addEventListener('click', function () {
+        abrirEditorSaldo(td.getAttribute('data-mat'), td.getAttribute('data-nome'),
+          Number(td.getAttribute('data-base')) || 0);
       });
     });
   }
@@ -327,6 +376,33 @@
   ['diaTipo', 'diaInicio', 'diaFim', 'diaAjuste'].forEach(function (id) {
     document.getElementById(id).addEventListener('change', atualizarBlocoHorario);
     document.getElementById(id).addEventListener('input', atualizarBlocoHorario);
+  });
+  var saldoEditando = null;
+  function abrirEditorSaldo(matricula, nome, base) {
+    var ano = String(document.getElementById('mesHoras').value || '').split('-')[0];
+    saldoEditando = { matricula: matricula, ano: ano };
+    document.getElementById('editorSaldoTitulo').textContent =
+      'Saldo anterior — ' + nome + ' (abertura de ' + ano + ')';
+    document.getElementById('saldoBaseValor').value = base;
+    document.getElementById('erroSaldoBase').textContent = '';
+    document.getElementById('editorSaldo').style.display = 'block';
+  }
+  document.getElementById('btnSalvarSaldoBase').addEventListener('click', function () {
+    if (!saldoEditando) return;
+    var valor = Number(document.getElementById('saldoBaseValor').value) || 0;
+    google.script.run
+      .withSuccessHandler(function () {
+        document.getElementById('editorSaldo').style.display = 'none';
+        carregarHoras();
+      })
+      .withFailureHandler(function (e) {
+        if (falhaAcesso(e)) return;
+        document.getElementById('erroSaldoBase').textContent = 'Erro: ' + e.message;
+      })
+      .salvarSaldoBase(TOKEN, saldoEditando.matricula, saldoEditando.ano, valor);
+  });
+  document.getElementById('btnFecharSaldoBase').addEventListener('click', function () {
+    document.getElementById('editorSaldo').style.display = 'none';
   });
   document.getElementById('btnSalvarDia').addEventListener('click', function () {
     if (!diaEditando) return;
@@ -376,8 +452,6 @@
         viaturasCache = lista || [];
         var div = document.getElementById('listaViaturas');
         div.innerHTML = '';
-        var selC = document.getElementById('cViatura');
-        selC.innerHTML = '';
         if (!viaturasCache.length) {
           div.innerHTML = '<p class="sub">Nenhuma viatura neste grupamento.</p>';
         }
@@ -410,10 +484,6 @@
           d.appendChild(document.createElement('br'));
           d.appendChild(btn);
           div.appendChild(d);
-          var op = document.createElement('option');
-          op.value = v.prefixo;
-          op.textContent = v.prefixo + ' — ' + v.modelo + (v.placa ? ' (' + v.placa + ')' : '');
-          selC.appendChild(op);
         });
       })
       .withFailureHandler(function (e) { falhaAcesso(e); })
@@ -523,7 +593,7 @@
           sel.appendChild(o);
         });
         mostrarResumoMilitar(null);
-        montarEquipeCartao();
+        montarComandanteCartao();
         if (depois) depois();
       })
       .withFailureHandler(function (e) { falhaAcesso(e); })
@@ -774,38 +844,30 @@
     if (pg.indexOf('Sd') >= 0) return 6;
     return 7;
   }
-  function montarEquipeCartao() {
-    var div = document.getElementById('cEquipe');
-    if (!div) return;
-    div.innerHTML = '';
+  function montarComandanteCartao() {
+    var sel = document.getElementById('cComandante');
+    if (!sel) return;
+    var atual = sel.value;
+    sel.innerHTML = '';
+    var op0 = document.createElement('option');
+    op0.value = '';
+    op0.textContent = 'Selecione o comandante...';
+    sel.appendChild(op0);
     efetivoCache.filter(function (m) { return m.gp === gp() && m.ativo; })
+      .sort(function (a, b) { return rankPg(a.pg) - rankPg(b.pg); })
       .forEach(function (m) {
-        var lab = document.createElement('label');
-        lab.style.fontWeight = 'normal';
-        lab.innerHTML = '<input type="checkbox" class="c-membro" value="' +
-          esc(m.pg + ' ' + m.nome) + '" data-rank="' + rankPg(m.pg) + '"> ' +
-          esc(m.pg + ' ' + m.nome);
-        div.appendChild(lab);
+        var op = document.createElement('option');
+        op.value = m.pg + ' ' + m.nome;
+        op.textContent = m.pg + ' ' + m.nome;
+        sel.appendChild(op);
       });
-    div.querySelectorAll('.c-membro').forEach(function (c) {
-      c.addEventListener('change', atualizarFuncoes);
-    });
+    if (atual) sel.value = atual;
   }
-  function atualizarFuncoes() {
-    var marcados = Array.prototype.slice.call(document.querySelectorAll('.c-membro:checked'));
-    marcados.sort(function (a, b) {
-      return Number(a.getAttribute('data-rank')) - Number(b.getAttribute('data-rank'));
-    });
-    var txt = '';
-    if (marcados.length) {
-      var nomes = marcados.map(function (c) { return c.value; });
-      txt = 'Comandante: ' + nomes[0];
-      if (nomes.length > 1) txt += ' · Motorista: ' + nomes[nomes.length - 1];
-      if (nomes.length > 2) txt += ' · Patrulheiro: ' + nomes.slice(1, -1).join(', ');
-    }
-    document.getElementById('cFuncoes').textContent = txt;
-    return marcados.map(function (c) { return c.value; });
+  function comandanteCartao() {
+    var sel = document.getElementById('cComandante');
+    return sel ? sel.value : '';
   }
+
   var selecionadasCartao = [];
   var pendentesDoMapa = [];
   function dataCartaoAtual() {
@@ -821,7 +883,7 @@
     return true;
   };
   function prepararCartao() {
-    montarEquipeCartao();
+    montarComandanteCartao();
     if (pendentesDoMapa.length) {
       pendentesDoMapa.forEach(function (d) {
         var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
@@ -857,6 +919,7 @@
       var el = document.createElement('div');
       el.className = 'demanda';
       el.innerHTML = '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
+        (d.comandante ? '<br><span class="sub">Comandante: ' + esc(d.comandante) + '</span>' : '') +
         '<br>Minutos: <input type="number" class="c-min" data-i="' + i + '" value="' + (d.minutos || 60) + '">' +
         (d.fonte === 'MC' ? ' Código Y: <input type="text" class="c-y" data-i="' + i + '" placeholder="12.001">' : '') +
         ' <button class="btn sec c-rem" data-i="' + i + '" style="padding:4px 10px; margin-top:0;">Remover</button>';
@@ -935,10 +998,6 @@
     guardarMinutosCartao();
     desenharSelecionadasCartao();
   });
-  document.getElementById('cTipo').addEventListener('change', function () {
-    document.getElementById('blocoDeslocamento').style.display =
-      this.value === 'EXTRAORDINARIA' ? 'block' : 'none';
-  });
   document.getElementById('btnGerarCartao').addEventListener('click', function () {
     var erro = document.getElementById('erroCartao');
     erro.textContent = '';
@@ -950,23 +1009,18 @@
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
-      demandas.push({ texto: texto, minutos: d.minutos || 60, fonte: d.fonte || '', codigo: d.codigo || '' });
+      demandas.push({ texto: texto, minutos: d.minutos || 60, fonte: d.fonte || '', codigo: d.codigo || '', comandante: d.comandante || comandanteCartao() });
     });
     if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão nesta data.'; return; }
-    var eqTxt = (document.getElementById('cFuncoes').textContent || '').trim();
-    if (!eqTxt) eqTxt = atualizarFuncoes().join(', ');
+    var cmd = comandanteCartao();
     var p = {
-      data: dataSel, gp: gp(), equipe: eqTxt,
-      tipo: document.getElementById('cTipo').value,
+      data: dataSel, gp: gp(), equipe: cmd ? 'Comandante: ' + cmd : '',
+      tipo: 'ORDINARIA',
       inicio: document.getElementById('cInicio').value,
       fim: document.getElementById('cFim').value,
       demandas: demandas,
       deslocamento: null
     };
-    if (p.tipo === 'EXTRAORDINARIA') {
-      var dt = document.getElementById('cDeslocTexto').value.trim();
-      if (dt) p.deslocamento = { texto: dt, minutos: Number(document.getElementById('cDeslocMin').value) || 60 };
-    }
     google.script.run
       .withSuccessHandler(function (r) {
         document.getElementById('cSaida').value = r.texto;
