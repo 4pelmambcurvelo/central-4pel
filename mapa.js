@@ -1267,6 +1267,7 @@
     if (o.anexo) h += '<a href="' + esc(o.anexo) + '" target="_blank" rel="noopener">Abrir pasta do ofício</a><br>';
     h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
       '" target="_blank" rel="noopener">Traçar rota até o local</a><br>';
+    h += '<button class="acao" onclick="abrirRespostaOficio(' + o.linha + ')">Responder / ver atendimento</button>';
     h += '<button class="acao" onclick="abrirOficioDoMapa(' + o.linha + ')">Abrir no painel</button>';
     if (o.status !== 'Concluído') {
       h += ' <button class="acao" onclick="adicionarCartaoDoMapa(\'OFICIO:' + o.linha + '\')">Adicionar ao cartão programa</button>';
@@ -1315,6 +1316,11 @@
     if (!o) return;
     document.getElementById('mpGpNome').textContent = o.gp || 'Todos';
     document.getElementById('painelMpPj').style.display = 'block';
+    abrirOficioMapa(o);
+  }
+  function abrirRespostaOficio(linha) {
+    var o = oficioPorLinha[linha];
+    if (!o) return;
     abrirOficioMapa(o);
   }
 
