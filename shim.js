@@ -142,3 +142,11 @@ google.script = google.script || {};
 Object.defineProperty(google.script, 'run', {
   get: function () { return p4Runner(null, null); }
 });
+
+/* DIAGNOSTICO TEMPORARIO — remover apos o conserto */
+window.__p4erros = [];
+window.addEventListener('error', function (e) {
+  window.__p4erros.push((e.message || 'erro') + ' @ ' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '?'));
+  var b = document.getElementById('p4-diag');
+  if (b) { b.style.display = 'block'; b.textContent = 'DIAG: ' + window.__p4erros.join(' | '); }
+});
