@@ -508,13 +508,6 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 
 <div id="menu">
-  <div class="cab">
-    <div>
-      <h1>Mapa MC — 4 PEL MAMB</h1>
-      <div class="sub">Monitoramento Contínuo</div>
-    </div>
-    <button id="btnFecharMenu" title="Fechar menu">×</button>
-  </div>
 
   <div class="secao">
     <h2>Grupamento</h2>
@@ -525,7 +518,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     <button class="menu-toggle" id="btnDemandas">Demandas <span class="seta">▾</span></button>
     <div id="corpoDemandas">
       <select id="selDemandas" class="sel-lista">
-        <option value="todas" selected>Todas as demandas</option>
+        <option value="" selected>Selecione a demanda...</option>
+        <option value="todas">Todas as demandas</option>
         <option value="mc">MC — Monitoramento Contínuo</option>
         <option value="balcao">GP — Denúncias de balcão</option>
         <option value="denddu">DEN/DDU — Sala de Apoio Virtual</option>
@@ -1255,7 +1249,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=18"></script>
+<script src="mapa.js?v=19"></script>
 <script src="gestao.js?v=11"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>

@@ -150,7 +150,6 @@
     menu.classList.add('fechado');
     btnMenu.style.display = 'block';
   }
-  document.getElementById('btnFecharMenu').addEventListener('click', fecharMenu);
   btnMenu.addEventListener('click', abrirMenu);
   if (window.innerWidth < 900) fecharMenu(); else abrirMenu();
 
@@ -242,6 +241,11 @@
       if (!v || (p.ano || '') === v) sel[p.ano || ''] = true;
     });
     return sel;
+  }
+
+  function situacaoFiltro() {
+    var el = document.getElementById('selSituacao');
+    return el ? el.value : '';
   }
 
   function desenhar(ajustarMapa) {
@@ -653,10 +657,10 @@
   }
   function aplicarTipoDemanda() {
     var sel = document.getElementById('selDemandas');
-    var v = sel ? sel.value : 'todas';
-    camadaVisivel_(camadaPontos, v === 'todas' || v === 'mc');
-    camadaVisivel_(camadaBalcao, v === 'todas' || v === 'balcao');
-    camadaVisivel_(camadaMpPj, v === 'todas' || v === 'mppj');
+    var v = sel ? sel.value : '';
+    camadaVisivel_(camadaPontos, v === '' || v === 'todas' || v === 'mc');
+    camadaVisivel_(camadaBalcao, v === '' || v === 'todas' || v === 'balcao');
+    camadaVisivel_(camadaMpPj, v === '' || v === 'todas' || v === 'mppj');
     var ac = document.getElementById('acoesDemandas');
     if (!ac) return;
     ac.innerHTML = '';
@@ -669,17 +673,17 @@
       else a.addEventListener('click', function (e) { e.preventDefault(); fn(); });
       ac.appendChild(a);
     }
-    if (v === 'todas' || v === 'mc') acaoLink('Registrar atendimento — Responder MC', null, 'https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec');
-    if (v === 'todas' || v === 'balcao') {
+    if (v === 'mc') acaoLink('Registrar atendimento — Responder MC', null, 'https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec');
+    if (v === 'balcao') {
       acaoLink('Nova denúncia de balcão', function () { mostrarPagina('balcao'); });
       acaoLink('Abrir o painel de denúncias', function () { abrirPainelBalcao(); });
     }
-    if (v === 'todas' || v === 'mppj') acaoLink('Abrir o painel de ofícios', function () { abrirPainelMpPj_(); });
+    if (v === 'mppj') acaoLink('Abrir o painel de ofícios', function () { abrirPainelMpPj_(); });
   }
   document.getElementById('selDemandas').addEventListener('change', function () {
     if (this.value === 'denddu') {
       window.open('https://andersonarcari.github.io/sala-de-apoio-virtual/', '_blank');
-      this.value = 'todas';
+      this.value = '';
     }
     aplicarTipoDemanda();
   });
