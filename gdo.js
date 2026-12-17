@@ -166,8 +166,12 @@
     }).join('') + (totalLista > lista.length ? '<p class="gdo-vazio2">Mostrando ' + lista.length + ' de ' + totalLista + ' — refine pela busca.</p>' : '');
     div.querySelectorAll('.gdo-item').forEach(function (el) {
       el.addEventListener('click', function () {
+        el.style.background = '#fff59d';
         var f = fatos.filter(function (x) { return x.reds === el.getAttribute('data-reds'); })[0];
-        if (f) abrirVisita(f);
+        if (f) {
+          try { abrirVisita(f); }
+          catch (e) { el.style.background = '#ffcdd2'; el.querySelector('.gdo-item-sub').textContent = 'ERRO AO ABRIR: ' + e.message; }
+        }
       });
     });
   }
@@ -227,7 +231,9 @@
     b2.textContent = 'Adicionar ao cartão programa';
     b2.addEventListener('click', visitaParaCartao);
     ac.appendChild(b2);
-    document.getElementById('detalheVisita').classList.add('aberto');
+    var detV = document.getElementById('detalheVisita');
+    detV.classList.add('aberto');
+    detV.style.setProperty('transform', 'none', 'important');
   }
 
   function abrirNovaVisita() {
@@ -261,7 +267,9 @@
   }
 
   function fecharVisita() {
-    document.getElementById('detalheVisita').classList.remove('aberto');
+    var detV = document.getElementById('detalheVisita');
+    detV.classList.remove('aberto');
+    detV.style.removeProperty('transform');
     visitaAtual = null;
   }
 
