@@ -26,7 +26,7 @@
 
   var mapa = L.map('mapa', { renderer: L.canvas(), preferCanvas: true, zoomControl: false })
               .setView([-18.4, -44.6], 8);
-  L.control.zoom({ position: 'bottomleft' }).addTo(mapa);
+  L.control.zoom({ position: 'bottomright' }).addTo(mapa);
   var fundos = {
     mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; OpenStreetMap'
