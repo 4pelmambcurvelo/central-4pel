@@ -664,22 +664,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 </div>
 
 
-<div id="detalheVisita">
-  <div class="det-topo"><b id="visTitulo"></b><span><button class="det-x" id="btnVoltarVisita">← Voltar</button> <button class="det-x" id="btnFecharVisita">✕</button></span></div>
-  <div id="visCorpo"></div>
-  <div class="det-acoes" id="visAcoes"></div>
-</div>
-
 <div id="mapa" class="sem-rotulos"></div>
 
-<div id="modalDataCartao">
-  <div class="caixa">
-    <h3>Adicionar ao cartão programa</h3>
-    <p>Para qual dia é o atendimento?</p>
-    <div id="diasCartao"></div>
-    <button class="btn-sec" id="btnCancelarDiaCartao">Cancelar</button>
-  </div>
-</div>
 <div id="dica">Selecione um <b>grupamento</b> no menu lateral<br>para carregar os pontos no mapa.</div>
 <div id="carregando">Carregando...</div>
 <div id="aviso"></div>
@@ -1052,7 +1038,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <div id="gdoFurtos"></div>
       </div>
     </div>
-    <p class="gdo-fonte">Fonte: planilha Controle de Visitas (SIGOp) · <span id="gdoAtual"></span></p>
+    <p class="gdo-fonte">Fonte: SIGOp · planilha GDO · <span id="gdoAtual"></span></p>
     </div>
   </div>
   <div class="gdo-controle" id="gdoControle" style="display:none">
@@ -1214,7 +1200,22 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
-<script src="gdo.js?v=4"></script>
+<script src="gdo.js?v=5"></script>
 <script src="app.js?v=10"></script>
+<div id="detalheVisita">
+  <div class="det-topo"><b id="visTitulo"></b><span><button class="det-x" id="btnVoltarVisita">← Voltar</button> <button class="det-x" id="btnFecharVisita">✕</button></span></div>
+  <div id="visCorpo"></div>
+  <div class="det-acoes" id="visAcoes"></div>
+</div>
+
+<div id="modalDataCartao">
+  <div class="caixa">
+    <h3>Adicionar ao cartão programa</h3>
+    <p>Para qual dia é o atendimento?</p>
+    <div id="diasCartao"></div>
+    <button class="btn-sec" id="btnCancelarDiaCartao">Cancelar</button>
+  </div>
+</div>
+
 </body>
 </html>
