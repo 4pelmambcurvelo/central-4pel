@@ -153,6 +153,8 @@
       div.innerHTML = '<p class="gdo-vazio2">Nenhuma visita encontrada.</p>';
       return;
     }
+    var totalLista = lista.length;
+    if (lista.length > 150) lista = lista.slice(0, 150);
     div.innerHTML = lista.map(function (f) {
       var at = atendida(f);
       return '<div class="gdo-item' + (at ? ' ok' : '') + '" data-reds="' + esc(f.reds) + '">' +
@@ -161,7 +163,7 @@
         '<div class="gdo-item-sub">' + esc(f.municipio) + (f.endereco ? ' · ' + esc(f.endereco) : '') + '</div>' +
         '<div class="gdo-item-sub">Fato: ' + esc(f.dataHora) + ' · REDS ' + esc(f.reds) + (f.dataAtendimento ? ' · Visita: ' + esc(f.dataAtendimento) + (f.hora ? ' ' + esc(f.hora) : '') : (f.realizada ? ' · Operação realizada' : '')) + '</div>' +
         '</div>';
-    }).join('');
+    }).join('') + (totalLista > lista.length ? '<p class="gdo-vazio2">Mostrando ' + lista.length + ' de ' + totalLista + ' — refine pela busca.</p>' : '');
     div.querySelectorAll('.gdo-item').forEach(function (el) {
       el.addEventListener('click', function () {
         var f = fatos.filter(function (x) { return x.reds === el.getAttribute('data-reds'); })[0];
