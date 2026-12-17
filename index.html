@@ -141,6 +141,34 @@
   .gdo-controle { max-width: 760px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
   .gdo-controle h3 { margin: 4px 0 4px; font-size: 17px; color: #373435; }
   .gdo-controle .sub { font-size: 13px; color: #555; margin: 0 0 10px; }
+  .gdo-metas { max-width: 1100px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
+  .gdo-metas h3 { margin: 4px 0 2px; font-size: 16px; color: #373435; text-align: center; }
+  .gdo-metas .sub { font-size: 12.5px; color: #555; margin: 0 0 10px; text-align: center; }
+  .metas-rolagem { overflow-x: auto; }
+  table.metas-tab { border-collapse: collapse; width: 100%; min-width: 640px; background: #fff; font-size: 13.5px; }
+  table.metas-tab th, table.metas-tab td { border: 1px solid #8a9a8a; padding: 6px 8px; text-align: center; }
+  table.metas-tab thead th { background: #dcebd8; color: #20301e; font-size: 12px; letter-spacing: .3px; }
+  table.metas-tab thead .cod { background: #eef4ec; font-size: 12.5px; }
+  table.metas-tab tbody th { background: #f2f5f0; text-align: left; font-weight: bold; color: #373435; white-space: nowrap; }
+  table.metas-tab td { cursor: pointer; }
+  table.metas-tab td.travada { cursor: default; color: #999; }
+  table.metas-tab td.meta-ok { background: #e2f2e0; font-weight: bold; }
+  table.metas-tab td:hover:not(.travada) { background: #fdf6d8; }
+  .metas-legenda { margin-top: 14px; }
+  .metas-legenda table { border-collapse: collapse; width: 100%; background: #fff; font-size: 12.5px; }
+  .metas-legenda th, .metas-legenda td { border: 1px solid #8a9a8a; padding: 5px 8px; text-align: left; }
+  .metas-legenda th { background: #e6e2d2; color: #373435; }
+  .metas-legenda td:first-child { white-space: nowrap; font-weight: bold; width: 110px; }
+  #modalMeta { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1800; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+  #modalMeta .caixa { background: #fff; border-radius: 12px; max-width: 380px; width: 100%; padding: 18px; box-sizing: border-box; color: #222; }
+  #modalMeta h3 { margin: 0 0 4px; font-size: 15.5px; color: #373435; }
+  #modalMeta p { margin: 0 0 8px; font-size: 13px; color: #555; }
+  #modalMeta label { display: block; font-size: 12.5px; font-weight: bold; color: #555; margin: 10px 0 3px; }
+  #modalMeta input { width: 100%; box-sizing: border-box; font-size: 15px; padding: 8px; border: 1px solid #999; border-radius: 6px; }
+  #modalMeta .acoes { display: flex; gap: 8px; margin-top: 14px; }
+  #modalMeta .acoes button { flex: 1; font-size: 14px; font-weight: bold; padding: 10px; border-radius: 6px; cursor: pointer; }
+  #metaSalvar { background: #2e5e2e; color: #fff; border: 0; }
+  #metaCancelar { background: #fff; color: #373435; border: 1px solid #373435; }
   .gdo-busca { display: flex; gap: 8px; }
   .gdo-busca input { flex: 1; font-size: 14px; padding: 8px; border: 1px solid #999; border-radius: 6px; box-sizing: border-box; }
   .gdo-busca select { font-size: 14px; padding: 8px; border: 1px solid #999; border-radius: 6px; }
@@ -1019,6 +1047,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <label>Mês <select id="gdoMes"></select></label>
       </div>
       <button id="gdoBtnVisitas" class="gdo-btn-top">🚔 VISITAS TRANQUILIZADORAS</button>
+      <button id="gdoBtnMetas" class="gdo-btn-top">🎯 METAS</button>
     </div>
     <div id="gdoDash">
     <div class="gdo-kpis">
@@ -1054,6 +1083,30 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     </div>
     <p id="gdoMsg"></p>
     <div id="gdoLista"></div>
+  </div>
+  <div class="gdo-metas" id="gdoMetas" style="display:none">
+    <h3 id="metasTitulo">METAS</h3>
+    <p class="sub">Célula: <b>realizado (meta mensal)</b>. A meta mensal vem da meta anual ÷ 12 e pode ser ajustada no mês. Toque numa célula para lançar.</p>
+    <p id="metasMsg" class="gdo-form-msg"></p>
+    <div class="metas-rolagem"><table class="metas-tab" id="metasTabela"></table></div>
+    <div class="metas-legenda" id="metasLegenda"></div>
+  </div>
+  <div id="modalMeta">
+    <div class="caixa">
+      <h3 id="metaTitulo">Meta</h3>
+      <p id="metaDescr"></p>
+      <label>Meta anual <span id="metaAnualNota">(só o administrador define)</span></label>
+      <input type="number" id="metaAnual" min="0" step="1">
+      <label>Meta mensal</label>
+      <input type="number" id="metaMensal" min="0" step="1">
+      <label>Realizado no mês</label>
+      <input type="number" id="metaRealizado" min="0" step="1">
+      <p class="gdo-form-msg" id="metaErro"></p>
+      <div class="acoes">
+        <button id="metaCancelar">Cancelar</button>
+        <button id="metaSalvar">Salvar</button>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -1215,7 +1268,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
-<script src="gdo.js?v=8"></script>
+<script src="gdo.js?v=9"></script>
 <script src="app.js?v=12"></script>
 </body>
 </html>

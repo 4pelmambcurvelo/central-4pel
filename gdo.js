@@ -54,6 +54,11 @@
         mostrarVista(vista === 'painel' ? 'visitas' : 'painel');
       });
       document.getElementById('gdoBtnNova').addEventListener('click', abrirNovaVisita);
+      document.getElementById('gdoBtnMetas').addEventListener('click', function () {
+        mostrarVista(vista === 'metas' ? 'painel' : 'metas');
+      });
+      document.getElementById('metaCancelar').addEventListener('click', fecharMeta);
+      document.getElementById('metaSalvar').addEventListener('click', salvarMeta);
     }
     carregarGdo();
   };
@@ -62,13 +67,16 @@
     vista = v;
     document.getElementById('gdoDash').style.display = v === 'painel' ? '' : 'none';
     document.getElementById('gdoControle').style.display = v === 'visitas' ? '' : 'none';
-    document.getElementById('gdoBtnVisitas').textContent = v === 'painel' ? '🚔 VISITAS TRANQUILIZADORAS' : '📊 VOLTAR AO PAINEL';
+    document.getElementById('gdoMetas').style.display = v === 'metas' ? '' : 'none';
+    document.getElementById('gdoBtnVisitas').textContent = v === 'visitas' ? '📊 VOLTAR AO PAINEL' : '🚔 VISITAS TRANQUILIZADORAS';
+    document.getElementById('gdoBtnMetas').textContent = v === 'metas' ? '📊 VOLTAR AO PAINEL' : '🎯 METAS';
     var painel = document.querySelector('.gdo-painel');
-    if (painel) painel.style.minHeight = v === 'visitas' ? 'auto' : '';
-    if (v === 'visitas') {
-      var c = document.getElementById('gdoControle');
+    if (painel) painel.style.minHeight = v === 'painel' ? '' : 'auto';
+    if (v === 'visitas' || v === 'metas') {
+      var c = document.getElementById(v === 'visitas' ? 'gdoControle' : 'gdoMetas');
       if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' });
     }
+    if (v === 'metas') carregarMetas();
   }
 
   function carregarGdo() {
@@ -83,6 +91,7 @@
       montarEscopo();
       desenharPainel(r, Number(ano), Number(mes));
       desenharLista();
+      if (vista === 'metas') carregarMetas();
     }, function () {
       document.getElementById('gdoMsg').textContent = 'Falha ao carregar o GDO. Toque de novo na aba GDO para tentar outra vez.';
     });
@@ -309,5 +318,123 @@
     } else {
       alert('Não foi possível adicionar agora. Recarregue a página e tente de novo.');
     }
+  }
+
+  /* ------------------------- METAS PPAG / GDO RURAL ------------------------- */
+  var METAS_GRUPOS = [
+    { titulo: 'OPERAÇÕES DO POE', itens: [
+      ['Y02002', 'OPERAÇÃO ANTIDROGAS'],
+      ['Y11001', 'FISCALIZAÇÃO DO TRÁFICO DE ANIMAIS SILVESTRES'],
+      ['Y12001', 'FISCALIZAÇÃO DE LOCAIS DE DESMATE'],
+      ['Y12012', 'FISCALIZAÇÃO PREVENTIVA EM UNIDADES DE CONSERVAÇÃO'],
+      ['Y12013', 'FISCALIZAÇÃO PREVENTIVA NA ZONA RURAL']] },
+    { titulo: 'OPERAÇÕES DA GDO RURAL', itens: [
+      ['Y07.001', 'BATIDA POLICIAL'],
+      ['Y07.002', 'OPERAÇÃO PRESENÇA'],
+      ['Y07.014', 'AÇÃO/OPERAÇÃO EM ZONA RURAL']] },
+    { titulo: 'REUNIÕES E VISITAS DA GDO RURAL', itens: [
+      ['A19.000', 'REUNIÃO COMUNITÁRIA RURAL']] }
+  ];
+  var METAS_GPS = ['Curvelo', 'Buenópolis', 'Três Marias', 'Pirapora', 'São Romão'];
+  var metasCelulas = {};
+  var metaAtual = null;
+
+  function carregarMetas() {
+    var ano = document.getElementById('gdoAno').value;
+    var mes = document.getElementById('gdoMes').value;
+    document.getElementById('metasMsg').textContent = 'Carregando metas...';
+    p4Chamar('getMetasGdo', [P4_TOKEN, ano, mes], function (r) {
+      document.getElementById('metasMsg').textContent = '';
+      metasCelulas = (r && r.celulas) || {};
+      if (r) escopo = { admin: !!r.admin, gpUsuario: r.gpUsuario || '' };
+      desenharMetas(Number(ano), Number(mes));
+    }, function () {
+      document.getElementById('metasMsg').textContent = 'Falha ao carregar as metas. Toque em METAS de novo para tentar outra vez.';
+    });
+  }
+
+  function podeEditarMeta(gp) { return escopo.admin || escopo.gpUsuario === gp; }
+
+  function desenharMetas(ano, mes) {
+    document.getElementById('metasTitulo').textContent =
+      'META ' + MESES[mes - 1].toUpperCase() + ' ' + ano + ' — OPERAÇÕES, REUNIÕES E VISITAS VÁLIDAS PARA O PPAG E GDO RURAL';
+    var h = '<thead><tr><th rowspan="2">FRAÇÕES</th>';
+    METAS_GRUPOS.forEach(function (g) { h += '<th colspan="' + g.itens.length + '">' + g.titulo + '</th>'; });
+    h += '</tr><tr>';
+    METAS_GRUPOS.forEach(function (g) { g.itens.forEach(function (it) { h += '<th class="cod">' + it[0] + '</th>'; }); });
+    h += '</tr></thead><tbody>';
+    METAS_GPS.forEach(function (gp) {
+      h += '<tr><th>' + gp + '</th>';
+      METAS_GRUPOS.forEach(function (g) {
+        g.itens.forEach(function (it) {
+          var c = metasCelulas[gp + '|' + it[0]] || {};
+          var real = c.realizado || 0;
+          var txt = (real || c.mensal != null) ? String(real) : '–';
+          if (c.mensal != null) txt += ' (' + c.mensal + ')';
+          var okMeta = c.mensal != null && c.mensal > 0 && real >= c.mensal;
+          var ed = podeEditarMeta(gp);
+          h += '<td class="' + (okMeta ? 'meta-ok' : '') + (ed ? '' : ' travada') + '" data-gp="' + gp + '" data-nat="' + it[0] + '">' + txt + '</td>';
+        });
+      });
+      h += '</tr>';
+    });
+    h += '</tbody>';
+    var tab = document.getElementById('metasTabela');
+    tab.innerHTML = h;
+    tab.querySelectorAll('td[data-gp]').forEach(function (td) {
+      td.addEventListener('click', function () {
+        if (!podeEditarMeta(td.getAttribute('data-gp'))) return;
+        abrirMeta(td.getAttribute('data-gp'), td.getAttribute('data-nat'));
+      });
+    });
+    var leg = '<table><tr><th>CÓDIGO NATUREZA</th><th>NATUREZAS VÁLIDAS PARA O PPAG – PLANO PLURIANUAL DE AÇÃO GOVERNAMENTAL</th></tr>';
+    METAS_GRUPOS[0].itens.forEach(function (it) { leg += '<tr><td>' + it[0] + '</td><td>' + it[1] + '</td></tr>'; });
+    leg += '<tr><th>CÓDIGO NATUREZA</th><th>AÇÕES/OPERAÇÕES EM RESPOSTA ÀS METAS DA GDO RURAL</th></tr>';
+    METAS_GRUPOS[1].itens.concat(METAS_GRUPOS[2].itens).forEach(function (it) { leg += '<tr><td>' + it[0] + '</td><td>' + it[1] + '</td></tr>'; });
+    leg += '</table>';
+    document.getElementById('metasLegenda').innerHTML = leg;
+  }
+
+  function abrirMeta(gp, nat) {
+    metaAtual = { gp: gp, nat: nat };
+    var descr = '';
+    METAS_GRUPOS.forEach(function (g) { g.itens.forEach(function (it) { if (it[0] === nat) descr = it[1]; }); });
+    var c = metasCelulas[gp + '|' + nat] || {};
+    document.getElementById('metaTitulo').textContent = gp + ' — ' + nat;
+    document.getElementById('metaDescr').textContent = descr;
+    var inpA = document.getElementById('metaAnual');
+    inpA.value = c.anual != null ? c.anual : '';
+    inpA.disabled = !escopo.admin;
+    document.getElementById('metaAnualNota').style.display = escopo.admin ? 'none' : '';
+    document.getElementById('metaMensal').value = c.mensal != null ? c.mensal : '';
+    document.getElementById('metaRealizado').value = c.realizado || 0;
+    document.getElementById('metaErro').textContent = '';
+    document.getElementById('modalMeta').style.display = 'flex';
+  }
+
+  function fecharMeta() {
+    document.getElementById('modalMeta').style.display = 'none';
+    metaAtual = null;
+  }
+
+  function salvarMeta() {
+    if (!metaAtual) return;
+    var dados = {
+      ano: Number(document.getElementById('gdoAno').value),
+      mes: Number(document.getElementById('gdoMes').value),
+      gp: metaAtual.gp,
+      natureza: metaAtual.nat,
+      mensal: Number(document.getElementById('metaMensal').value) || 0,
+      realizado: Number(document.getElementById('metaRealizado').value) || 0
+    };
+    if (escopo.admin) dados.anual = Number(document.getElementById('metaAnual').value) || 0;
+    var erro = document.getElementById('metaErro');
+    erro.textContent = '';
+    p4Chamar('salvarMetaGdo', [P4_TOKEN, dados], function () {
+      fecharMeta();
+      carregarMetas();
+    }, function () {
+      erro.textContent = 'Falha ao salvar. Confira a conexão e tente de novo.';
+    });
   }
 })();
