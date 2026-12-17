@@ -51,8 +51,8 @@
   #pg-demandas #painelRespBalcao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #pg-demandas #painelRespBalcao .msg { font-size: 13px; color: #373435; min-height: 16px; margin-top: 8px; }
   #pg-demandas #painelRespBalcao .erro { color: #B3261E; font-size: 14px; min-height: 18px; margin-top: 8px; }
-  #pg-demandas #painelBalcao { position: fixed; inset: 0; background: #F5F3EE; z-index: 1500; display: none; overflow-y: auto; padding: 14px; box-sizing: border-box; }
-  #pg-demandas #painelBalcao .folha { background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18); max-width: 780px; margin: 0 auto; padding: 18px; box-sizing: border-box; color: #222; }
+  #pg-demandas #painelBalcao { position: fixed; top: 0; right: 0; height: 100%; width: min(780px, 97vw); background: #fff; z-index: 1500; display: none; overflow-y: auto; padding: 16px; box-sizing: border-box; box-shadow: -4px 0 18px rgba(0,0,0,.28); animation: detEntra .25s ease; }
+  #pg-demandas #painelBalcao .folha { background: transparent; border-radius: 0; box-shadow: none; max-width: none; margin: 0; padding: 0; box-sizing: border-box; color: #222; }
   #pg-demandas #painelBalcao h1 { font-size: 17px; margin: 0 0 2px; color: #373435; }
   #pg-demandas #painelBalcao .subt { color: #666; font-size: 13px; margin-bottom: 10px; }
   #pg-demandas #painelBalcao label { display: block; font-size: 13px; font-weight: bold; margin: 9px 0 3px; }
@@ -584,7 +584,10 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     <div class="msg" id="msgImportar"></div>
     <button class="btn" id="btnNovoOficioMapa">Novo ofício</button>
     <button class="btn sec" id="btnFecharMpPj">Fechar painel</button>
-    <div id="editorOficioMapa" style="display:none">
+    
+  </div>
+</div>
+<div id="editorOficioMapa" style="display:none">
       <h3 id="editorOficioMapaTitulo">Ofício</h3>
       <div class="duas">
         <div><label for="mpOrgao">Órgão</label>
@@ -620,8 +623,6 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <div class="msg" id="msgMpOficio"></div>
       <div class="erro" id="erroMpOficio"></div>
     </div>
-  </div>
-</div>
 
 
 
