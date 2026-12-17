@@ -927,7 +927,6 @@
   function aplicarTipoDemanda() {
     var sel = document.getElementById('selDemandas');
     var v = sel ? sel.value : '';
-    if (situacaoFiltro() === 'semlocal' && grupSelecionado) { desenhar(false); return; }
     camadaVisivel_(camadaPontos, v === '' || v === 'todas' || v === 'mc');
     camadaVisivel_(camadaBalcao, v === '' || v === 'todas' || v === 'balcao');
     camadaVisivel_(camadaMpPj, v === '' || v === 'todas' || v === 'mppj');
@@ -949,6 +948,7 @@
       acaoLink('Abrir o painel de denúncias', function () { abrirPainelBalcao(); });
     }
     if (v === 'mppj') acaoLink('Abrir o painel de ofícios', function () { abrirPainelMpPj_(); });
+    if (situacaoFiltro() === 'semlocal' && grupSelecionado) desenhar(false);
   }
   document.getElementById('selDemandas').addEventListener('change', function () {
     if (this.value === 'denddu') {
