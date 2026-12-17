@@ -39,7 +39,7 @@
   #pg-inicio .cartao-atalho .num { font-size: 22px; font-weight: bold; color: #373435; }
   #pg-inicio .boas { padding: 16px 14px 0; max-width: 760px; margin: 0 auto; color: #444; font-size: 14px; }
   #pg-inicio a.cartao-atalho { text-decoration: none; display: block; }
-  #pg-demandas #btnFecharBalcao, #pg-demandas #btnFecharMpPj, #pg-demandas #btnRbFechar { position: sticky; bottom: 10px; float: right; z-index: 6; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  #pg-demandas #btnFecharBalcao, #pg-demandas #btnFecharMpPj, #pg-demandas #btnRbFechar { position: fixed; bottom: 84px; right: 16px; z-index: 1700; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   #pg-demandas #painelRespBalcao { position: fixed; top: 0; right: 0; height: 100%; width: min(560px, 96vw); background: #fff; z-index: 1600; display: none; overflow-y: auto; padding: 16px; box-sizing: border-box; box-shadow: -4px 0 18px rgba(0,0,0,.28); animation: detEntra .25s ease; }
   #pg-demandas #painelRespBalcao .folha { background: transparent; border-radius: 0; box-shadow: none; max-width: none; margin: 0; padding: 0; box-sizing: border-box; color: #222; }
   #pg-demandas #painelRespBalcao h1 { font-size: 17px; margin: 0 0 2px; color: #373435; }
@@ -1261,7 +1261,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=23"></script>
+<script src="mapa.js?v=25"></script>
 <script src="gestao.js?v=17"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>

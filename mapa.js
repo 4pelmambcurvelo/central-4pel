@@ -344,7 +344,7 @@
     });
     h += '</div>';
     m._grupoHtml = h;
-    m.bindPopup(h, { maxWidth: 320 });
+    m.bindPopup(h, { maxWidth: 320, closeOnClick: false });
     return m;
   }
   window.p4GrupoAbrir = function (gid, ix) {
@@ -353,12 +353,14 @@
     var it = m._grupo.itens[ix];
     if (it.ponto) { m._ponto = it.ponto; carregarDocs(it.ponto); }
     m.getPopup().setContent(it.html + '<div style="margin-top:6px"><button class="acao" onclick="p4GrupoVoltar(\'' + gid + '\')">← Voltar à lista do local</button></div>');
+    setTimeout(function () { if (!m.isPopupOpen()) m.openPopup(); }, 80);
   };
   window.p4GrupoVoltar = function (gid) {
     var m = grupoMarkers[gid];
     if (!m) return;
     if (m._grupo.itens[0] && m._grupo.itens[0].ponto) m._ponto = m._grupo.itens[0].ponto;
     m.getPopup().setContent(m._grupoHtml);
+    setTimeout(function () { if (!m.isPopupOpen()) m.openPopup(); }, 80);
   };
   function idxGrupoChave_(m, chave) {
     if (!m._grupo) return -1;
@@ -1335,6 +1337,8 @@
     };
     if (!dados.dataAtendimento) { erro.textContent = 'Informe a data do atendimento.'; return; }
     if (!dados.resultado) { erro.textContent = 'Informe o resultado.'; return; }
+    if (!dados.reds) { erro.textContent = 'Informe o REDS do atendimento.'; return; }
+    if (!dados.responsavel) { erro.textContent = 'Informe o responsável pelo atendimento.'; return; }
     google.script.run
       .withSuccessHandler(function () {
         balcaoItens.forEach(function (x) {
@@ -1562,6 +1566,7 @@
     v('mpPrazo', o && o.prazo); v('mpSintese', o && o.sintese);
     v('mpEndereco', o && o.endereco);
     document.getElementById('mpStatus').value = o ? o.status : 'A atender';
+    document.getElementById('mpStatus').disabled = !(window.P4_USER && window.P4_USER.admin);
     document.getElementById('mpDataAtendimento').value = o ? dataISO_(o.dataAtendimento) : '';
     v('mpReds', o && o.reds); v('mpResponsavel', o && o.responsavel);
     v('mpResposta', o && o.textoResposta);
@@ -1636,6 +1641,13 @@
       document.getElementById('erroMpOficio').textContent = 'Informe o número do ofício.';
       return;
     }
+    var temAt = !!(o.dataAtendimento || o.reds || o.responsavel);
+    var tudoAt = !!(o.dataAtendimento && o.reds && o.responsavel);
+    if (temAt && !tudoAt) {
+      document.getElementById('erroMpOficio').textContent = 'Para salvar o atendimento, preencha Data de atendimento, REDS e Responsável.';
+      return;
+    }
+    if (tudoAt) o.status = 'Concluído';
     google.script.run
       .withSuccessHandler(function () {
         document.getElementById('msgMpOficio').textContent = 'Ofício salvo.';
