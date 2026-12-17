@@ -884,10 +884,11 @@
   };
   function prepararCartao() {
     montarComandanteCartao();
+    carregarOperacoesCartao();
     if (pendentesDoMapa.length) {
       pendentesDoMapa.forEach(function (d) {
         var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
-        if (!ja) selecionadasCartao.push(d);
+        if (!ja) { selecionadasCartao.push(d); sugerirHorarioCartao(d); }
       });
       pendentesDoMapa = [];
     }
@@ -898,11 +899,37 @@
     if (m) m.textContent = '';
     desenharSelecionadasCartao();
   }
-  function guardarMinutosCartao() {
-    document.querySelectorAll('.c-min').forEach(function (inp) {
+  function minDe_(hhmm) {
+    var p = String(hhmm || '').split(':');
+    return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0);
+  }
+  function hhmmDe_(min) {
+    min = ((Math.round(min) % 1440) + 1440) % 1440;
+    return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + (min % 60)).slice(-2);
+  }
+  function guardarHorariosCartao() {
+    document.querySelectorAll('.c-ini').forEach(function (inp) {
       var i = Number(inp.getAttribute('data-i'));
-      if (selecionadasCartao[i]) selecionadasCartao[i].minutos = Number(inp.value) || 60;
+      if (selecionadasCartao[i]) selecionadasCartao[i].inicio = inp.value;
     });
+    document.querySelectorAll('.c-fim').forEach(function (inp) {
+      var i = Number(inp.getAttribute('data-i'));
+      if (selecionadasCartao[i]) selecionadasCartao[i].fim = inp.value;
+    });
+    selecionadasCartao.forEach(function (d) {
+      if (d.inicio && d.fim) d.minutos = Math.max(15, minDe_(d.fim) - minDe_(d.inicio));
+    });
+  }
+  function sugerirHorarioCartao(d) {
+    if (d.inicio && d.fim) return;
+    var dataSel = dataCartaoAtual();
+    var base = document.getElementById('cInicio').value || '07:00';
+    selecionadasCartao.forEach(function (x) {
+      if (x !== d && (!x.data || !dataSel || x.data === dataSel) && x.fim) base = x.fim;
+    });
+    d.inicio = base;
+    d.fim = hhmmDe_(minDe_(base) + 60);
+    d.minutos = 60;
   }
   function desenharSelecionadasCartao() {
     var div = document.getElementById('cDemandas');
@@ -918,9 +945,11 @@
       visiveis++;
       var el = document.createElement('div');
       el.className = 'demanda';
+      sugerirHorarioCartao(d);
       el.innerHTML = '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
         (d.comandante ? '<br><span class="sub">Comandante: ' + esc(d.comandante) + '</span>' : '') +
-        '<br>Minutos: <input type="number" class="c-min" data-i="' + i + '" value="' + (d.minutos || 60) + '">' +
+        '<br>Das <input type="time" class="c-ini" data-i="' + i + '" value="' + (d.inicio || '') + '">' +
+        ' às <input type="time" class="c-fim" data-i="' + i + '" value="' + (d.fim || '') + '">' +
         (d.fonte === 'MC' ? ' Código Y: <input type="text" class="c-y" data-i="' + i + '" placeholder="12.001">' : '') +
         ' <button class="btn sec c-rem" data-i="' + i + '" style="padding:4px 10px; margin-top:0;">Remover</button>';
       div.appendChild(el);
@@ -934,9 +963,13 @@
       nota.textContent = 'Há ' + outrosDias + ' demanda(s) marcada(s) para outro(s) dia(s) — troque a Data do cartão para vê-las.';
       div.appendChild(nota);
     }
+    div.querySelectorAll('.c-ini, .c-fim').forEach(function (inp) {
+      inp.addEventListener('input', function () { guardarHorariosCartao(); });
+      inp.addEventListener('change', function () { guardarHorariosCartao(); });
+    });
     div.querySelectorAll('.c-rem').forEach(function (b) {
       b.addEventListener('click', function () {
-        guardarMinutosCartao();
+        guardarHorariosCartao();
         selecionadasCartao.splice(Number(b.getAttribute('data-i')), 1);
         desenharSelecionadasCartao();
       });
@@ -966,10 +999,12 @@
           b.style.marginTop = '6px';
           b.textContent = 'Adicionar ao cartão';
           b.addEventListener('click', function () {
+            guardarHorariosCartao();
             d.data = dataCartaoAtual();
             var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
             if (ja) { msg.textContent = 'Essa demanda já está no cartão desta data.'; return; }
             selecionadasCartao.push(d);
+            sugerirHorarioCartao(d);
             desenharSelecionadasCartao();
             msg.textContent = 'Demanda adicionada ao cartão.';
           });
@@ -986,22 +1021,77 @@
   document.getElementById('btnManual').addEventListener('click', function () {
     var texto = document.getElementById('cManualTexto').value.trim();
     if (!texto) return;
-    selecionadasCartao.push({
+    guardarHorariosCartao();
+    var nova = {
       fonte: 'MANUAL', codigo: '', municipio: '', endereco: '', assunto: '',
-      data: dataCartaoAtual(),
-      texto: texto.toUpperCase(), minutos: Number(document.getElementById('cManualMin').value) || 60
-    });
+      data: dataCartaoAtual(), texto: texto.toUpperCase()
+    };
+    selecionadasCartao.push(nova);
+    sugerirHorarioCartao(nova);
     document.getElementById('cManualTexto').value = '';
     desenharSelecionadasCartao();
   });
   document.getElementById('cData').addEventListener('change', function () {
-    guardarMinutosCartao();
+    guardarHorariosCartao();
     desenharSelecionadasCartao();
+  });
+  function carregarOperacoesCartao() {
+    var sel = document.getElementById('cOperacaoSel');
+    if (!sel) return;
+    google.script.run
+      .withSuccessHandler(function (lista) {
+        sel.innerHTML = '';
+        (lista || []).forEach(function (op) {
+          var o = document.createElement('option');
+          o.value = op;
+          o.textContent = op;
+          sel.appendChild(o);
+        });
+        if (!lista || !lista.length) {
+          var o2 = document.createElement('option');
+          o2.value = '';
+          o2.textContent = 'Nenhuma operação cadastrada';
+          sel.appendChild(o2);
+        }
+      })
+      .withFailureHandler(function () {})
+      .getOperacoesCartao(TOKEN);
+  }
+  document.getElementById('btnAdicionarOperacao').addEventListener('click', function () {
+    var sel = document.getElementById('cOperacaoSel');
+    var msg = document.getElementById('msgOperacao');
+    if (!sel || !sel.value) { msg.textContent = 'Selecione uma operação.'; return; }
+    guardarHorariosCartao();
+    var nova = {
+      fonte: 'OPERAÇÃO', codigo: '', municipio: '', endereco: '', assunto: '',
+      data: dataCartaoAtual(), texto: sel.value.toUpperCase()
+    };
+    selecionadasCartao.push(nova);
+    sugerirHorarioCartao(nova);
+    desenharSelecionadasCartao();
+    msg.textContent = 'Operação adicionada ao cartão.';
+  });
+  document.getElementById('btnSalvarOperacao').addEventListener('click', function () {
+    var inp = document.getElementById('cOperacaoNova');
+    var msg = document.getElementById('msgOperacao');
+    var texto = inp.value.trim();
+    if (!texto) { msg.textContent = 'Digite o nome da operação.'; return; }
+    google.script.run
+      .withSuccessHandler(function () {
+        inp.value = '';
+        carregarOperacoesCartao();
+        msg.textContent = 'Operação salva — já pode selecionar na lista.';
+      })
+      .withFailureHandler(function (e) {
+        if (falhaAcesso(e)) return;
+        msg.textContent = 'Erro: ' + e.message;
+      })
+      .salvarOperacaoCartao(TOKEN, texto);
   });
   document.getElementById('btnGerarCartao').addEventListener('click', function () {
     var erro = document.getElementById('erroCartao');
     erro.textContent = '';
-    guardarMinutosCartao();
+    guardarHorariosCartao();
     var dataSel = dataCartaoAtual();
     var demandas = [];
     selecionadasCartao.forEach(function (d, i) {
@@ -1009,30 +1099,57 @@
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
-      demandas.push({ texto: texto, minutos: d.minutos || 60, fonte: d.fonte || '', codigo: d.codigo || '', comandante: d.comandante || comandanteCartao() });
+      demandas.push({ texto: texto, minutos: d.minutos || 60, inicio: d.inicio || '', fim: d.fim || '', fonte: d.fonte || '', codigo: d.codigo || '', comandante: d.comandante || comandanteCartao() });
     });
     if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão nesta data.'; return; }
-    var cmd = comandanteCartao();
-    var p = {
-      data: dataSel, gp: gp(), equipe: cmd ? 'Comandante: ' + cmd : '',
-      tipo: 'ORDINARIA',
-      inicio: document.getElementById('cInicio').value,
-      fim: document.getElementById('cFim').value,
-      demandas: demandas,
-      deslocamento: null
-    };
-    google.script.run
-      .withSuccessHandler(function (r) {
-        document.getElementById('cSaida').value = r.texto;
-        if (r.estourou) {
-          erro.textContent = 'Atenção: as demandas passam do fim do turno (terminaria às ' + r.fimCalculado + '). Ajuste os minutos.';
-        }
-      })
-      .withFailureHandler(function (e) {
-        if (falhaAcesso(e)) return;
-        erro.textContent = e.message;
-      })
-      .gerarCartao(TOKEN, p);
+    // Agrupa por comandante: cada equipe gera o seu cartão, sem misturar.
+    var grupos = [];
+    var porCmd = {};
+    demandas.forEach(function (d) {
+      var c = d.comandante || '';
+      if (!porCmd[c]) { porCmd[c] = []; grupos.push(c); }
+      porCmd[c].push(d);
+    });
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = 'Gerando...';
+    var saidas = [];
+    var estouros = [];
+    function proximo(idx) {
+      if (idx >= grupos.length) {
+        document.getElementById('cSaida').value = saidas.join('\n\n');
+        if (estouros.length) erro.textContent = 'Atenção: ' + estouros.join(' ');
+        btn.disabled = false;
+        btn.textContent = 'Gerar cartão programa';
+        return;
+      }
+      var c = grupos[idx];
+      var p = {
+        data: dataSel, gp: gp(), equipe: c ? 'Comandante: ' + c : '',
+        tipo: 'ORDINARIA',
+        inicio: document.getElementById('cInicio').value,
+        fim: document.getElementById('cFim').value,
+        demandas: porCmd[c],
+        deslocamento: null
+      };
+      google.script.run
+        .withSuccessHandler(function (r) {
+          var cab = grupos.length > 1
+            ? '===== EQUIPE — ' + (c ? 'Comandante: ' + c : 'GERAL') + ' =====\n' : '';
+          saidas.push(cab + r.texto);
+          if (r.estourou) estouros.push('a equipe de ' + (c || 'geral') +
+            ' passa do fim do turno (terminaria às ' + r.fimCalculado + ').');
+          proximo(idx + 1);
+        })
+        .withFailureHandler(function (e) {
+          btn.disabled = false;
+          btn.textContent = 'Gerar cartão programa';
+          if (falhaAcesso(e)) return;
+          erro.textContent = e.message;
+        })
+        .gerarCartao(TOKEN, p);
+    }
+    proximo(0);
   });
   document.getElementById('btnCopiarCartao').addEventListener('click', function () {
     var ta = document.getElementById('cSaida');

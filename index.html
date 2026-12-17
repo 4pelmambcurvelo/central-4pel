@@ -1000,9 +1000,17 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <h3>Demanda manual</h3>
         <label for="cManualTexto">Texto da demanda</label>
         <input type="text" id="cManualTexto" style="width:100%;" placeholder="Ex.: VISITAS TRANQUILIZADORAS NO BAIRRO X">
-        <label for="cManualMin">Minutos</label>
-        <input type="number" id="cManualMin" value="60">
         <button class="btn sec" id="btnManual">Adicionar à lista</button>
+      </div>
+      <div class="editor">
+        <h3>Operações</h3>
+        <label for="cOperacaoSel">Operação</label>
+        <select id="cOperacaoSel" style="width:100%;"></select>
+        <button class="btn sec" id="btnAdicionarOperacao">Adicionar operação ao cartão</button>
+        <label for="cOperacaoNova">Nova operação (fica salva na lista)</label>
+        <input type="text" id="cOperacaoNova" style="width:100%;" placeholder="Ex.: OPERAÇÃO PIRACEMA">
+        <button class="btn sec" id="btnSalvarOperacao">Salvar operação</button>
+        <div class="msg" id="msgOperacao"></div>
       </div>
       <button class="btn" id="btnGerarCartao">Gerar cartão programa</button>
       <div class="erro" id="erroCartao"></div>
@@ -1250,7 +1258,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
 <script src="mapa.js?v=21"></script>
-<script src="gestao.js?v=15"></script>
+<script src="gestao.js?v=17"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>
