@@ -75,7 +75,7 @@
   var semLocalSeq = 0;
   function marcadorArrastavel_(item, latBase, lngBase, fonte, chave, htmlPopupStr) {
     var i = semLocalSeq++;
-    var lat = latBase + (i % 5) * 0.0016, lng = lngBase + Math.floor(i / 5) * 0.0016;
+    var lat = latBase + (i % 5) * 0.0035, lng = lngBase + Math.floor(i / 5) * 0.0035;
     var icone = L.divIcon({
       className: '',
       html: '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#616161;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5);color:#fff;font:bold 14px sans-serif;display:flex;align-items:center;justify-content:center;transform:rotate(-45deg)"><span style="transform:rotate(45deg)">?</span></div>',
@@ -838,11 +838,16 @@
     }
 
     /* Ofícios MP/PJ — por número */
-    var oAch = null;
+    var oAch = null, oScore = -1;
     oficiosItens.forEach(function (x) {
-      if (oAch || !x.numero) return;
+      if (!x.numero) return;
       var num = String(x.numero).toUpperCase();
-      if (num.indexOf(termo) >= 0 || (termoDig && num.replace(/\D/g, '').indexOf(termoDig) >= 0)) oAch = x;
+      if (!(num.indexOf(termo) >= 0 || (termoDig && num.replace(/\D/g, '').indexOf(termoDig) >= 0))) return;
+      var sc = 0;
+      if (num === termo) sc += 4;
+      if (x.lat !== null && x.lat !== undefined) sc += 2;
+      if (x.status !== 'Concluído') sc += 1;
+      if (sc > oScore) { oScore = sc; oAch = x; }
     });
     if (oAch) {
       var selD2 = document.getElementById('selDemandas');
@@ -879,7 +884,14 @@
   document.getElementById('busca').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') buscar();
   });
-  document.getElementById('selSituacao').addEventListener('change', function () { if (grupSelecionado) desenhar(false); });
+  document.getElementById('selSituacao').addEventListener('change', function () {
+    var avS = document.getElementById('aviso');
+    if (avS) avS.style.display = 'none';
+    if (grupSelecionado) desenhar(false);
+    if (this.value === 'semlocal' && grupSelecionado && grupSelecionado !== 'TODOS' && SEDES[grupSelecionado]) {
+      mapa.flyTo(SEDES[grupSelecionado], 13);
+    }
+  });
   document.getElementById('chkLimites').addEventListener('change', function () {
     if (!camadaLimites) return;
     if (this.checked) camadaLimites.addTo(mapa);
