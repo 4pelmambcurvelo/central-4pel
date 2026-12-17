@@ -496,8 +496,11 @@
       '<span class="atend">' + nAtend + '</span>';
     if (sit === 'semlocal') {
       var nSem = 0;
-      balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && b.status !== 'Atendida') nSem++; });
-      oficiosItens.forEach(function (o) { if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && oficioSemLocal_(o) && o.status !== 'Concluído') nSem++; });
+      var vDem = (document.getElementById('selDemandas') || {}).value || '';
+      var contaB = (vDem === '' || vDem === 'todas' || vDem === 'balcao');
+      var contaO = (vDem === '' || vDem === 'todas' || vDem === 'mppj');
+      if (contaB) balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && b.status !== 'Atendida') nSem++; });
+      if (contaO) oficiosItens.forEach(function (o) { if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && oficioSemLocal_(o) && o.status !== 'Concluído') nSem++; });
       document.getElementById('contador').innerHTML =
         '<span style="color:#616161"><b>' + nSem + ' demandas sem localização</b></span> — arraste os pinos cinza para o local certo';
     }
@@ -825,8 +828,6 @@
       }
       if (balcaoSemLocal_(bAch) && situacaoFiltro() !== 'semlocal') {
         document.getElementById('selSituacao').value = 'semlocal';
-        var selDB = document.getElementById('selDemandas');
-        if (selDB && selDB.value !== 'todas' && selDB.value !== '') { selDB.value = 'todas'; aplicarTipoDemanda(); }
         desenhar(false);
       }
       var mb = marcadoresBalcao[bAch.protocolo];
@@ -863,8 +864,6 @@
       }
       if (oficioSemLocal_(oAch) && situacaoFiltro() !== 'semlocal') {
         document.getElementById('selSituacao').value = 'semlocal';
-        var selDO = document.getElementById('selDemandas');
-        if (selDO && selDO.value !== 'todas' && selDO.value !== '') { selDO.value = 'todas'; aplicarTipoDemanda(); }
         desenhar(false);
       }
       var mo = null, moIx = -1;
@@ -892,10 +891,6 @@
   document.getElementById('selSituacao').addEventListener('change', function () {
     var avS = document.getElementById('aviso');
     if (avS) avS.style.display = 'none';
-    if (this.value === 'semlocal') {
-      var selD = document.getElementById('selDemandas');
-      if (selD && selD.value !== 'todas' && selD.value !== '') { selD.value = 'todas'; aplicarTipoDemanda(); }
-    }
     if (grupSelecionado) desenhar(false);
     if (this.value === 'semlocal' && grupSelecionado && grupSelecionado !== 'TODOS' && SEDES[grupSelecionado]) {
       var sedeFly = SEDES[grupSelecionado];
