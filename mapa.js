@@ -310,7 +310,10 @@
     grupSelecionado = valor;
     montarListaGrupamentos();
     desenhar(ajustarMapa);
-    document.getElementById('dica').style.display = 'none';
+    var selD0 = document.getElementById('selDemandas');
+    var dica0 = document.getElementById('dica');
+    if (dica0 && selD0 && selD0.value === '') { dica0.innerHTML = 'Selecione a <b>demanda</b> no menu lateral<br>para carregar os pontos no mapa.'; dica0.style.display = 'block'; }
+    else if (dica0) dica0.style.display = 'none';
     if (window.innerWidth < 900) fecharMenu();
   }
 
@@ -814,6 +817,8 @@
       }
     }
     if (alvo) {
+      var selDM = document.getElementById('selDemandas');
+      if (selDM && selDM.value !== 'todas' && selDM.value !== 'mc') { selDM.value = 'mc'; aplicarTipoDemanda(); }
       irAoMarcador(alvo);
       if (alvo._grupo) {
         var ixA = idxGrupoChave_(alvo, termo);
@@ -927,9 +932,14 @@
   function aplicarTipoDemanda() {
     var sel = document.getElementById('selDemandas');
     var v = sel ? sel.value : '';
-    camadaVisivel_(camadaPontos, v === '' || v === 'todas' || v === 'mc');
-    camadaVisivel_(camadaBalcao, v === '' || v === 'todas' || v === 'balcao');
-    camadaVisivel_(camadaMpPj, v === '' || v === 'todas' || v === 'mppj');
+    camadaVisivel_(camadaPontos, v === 'todas' || v === 'mc');
+    camadaVisivel_(camadaBalcao, v === 'todas' || v === 'balcao');
+    camadaVisivel_(camadaMpPj, v === 'todas' || v === 'mppj');
+    var dicaT = document.getElementById('dica');
+    if (dicaT && grupSelecionado) {
+      if (v === '') { dicaT.innerHTML = 'Selecione a <b>demanda</b> no menu lateral<br>para carregar os pontos no mapa.'; dicaT.style.display = 'block'; }
+      else dicaT.style.display = 'none';
+    }
     var ac = document.getElementById('acoesDemandas');
     if (!ac) return;
     ac.innerHTML = '';
