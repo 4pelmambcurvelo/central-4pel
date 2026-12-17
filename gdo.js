@@ -356,6 +356,7 @@
   function podeEditarMeta(gp) { return escopo.admin || escopo.gpUsuario === gp; }
 
   function desenharMetas(ano, mes) {
+    document.getElementById('metasMsg').textContent = '';
     document.getElementById('metasTitulo').textContent =
       'META ' + MESES[mes - 1].toUpperCase() + ' ' + ano + ' — OPERAÇÕES, REUNIÕES E VISITAS VÁLIDAS PARA O PPAG E GDO RURAL';
     var h = '<thead><tr><th rowspan="2">FRAÇÕES</th>';
