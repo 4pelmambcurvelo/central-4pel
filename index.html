@@ -543,6 +543,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <option value="pendentes">Pendentes</option>
         <option value="andamento">Em atendimento</option>
         <option value="atendidos">Atendidos</option>
+        <option value="semlocal">Não georreferenciado</option>
       </select>
       <h2 style="margin-top:10px;">Mapa de fundo</h2>
       <select id="selFundo" class="sel-lista">
@@ -555,6 +556,14 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <label class="sit-item"><input type="checkbox" id="chkRodovias"> Rodovias (malha viária)</label>
       <label class="sit-item"><input type="checkbox" id="chkLocalidades"> Localidades rurais (povoados)</label>
       <label class="sit-item"><input type="checkbox" id="chkCar"> CAR — imóveis rurais (SICAR)</label>
+      <label class="sit-item"><input type="checkbox" id="chkMineracao"> Mineração — processos ANM</label>
+      <label class="sit-item"><input type="checkbox" id="chkUc"> Unidades de Conservação</label>
+      <label class="sit-item"><input type="checkbox" id="chkBacias"> Bacias hidrográficas (CH)</label>
+      <label class="sit-item"><input type="checkbox" id="chkRios"> Rios — hidrografia principal</label>
+      <label class="sit-item"><input type="checkbox" id="chkEmbargos"> Áreas embargadas (IBAMA)</label>
+      <label class="sit-item"><input type="checkbox" id="chkDeter"> Alertas de desmate — DETER Cerrado</label>
+      <label class="sit-item"><input type="checkbox" id="chkCavernas"> Cavernas (CECAV)</label>
+      <label class="sit-item"><input type="checkbox" id="chkSigef"> Fazendas certificadas (SIGEF/INCRA)</label>
       <label class="sit-item"><input type="checkbox" id="chkNomes" checked> Nomes dos municípios</label>
     </div>
   </div>
@@ -1261,7 +1270,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=25"></script>
+<script src="mapa.js?v=29"></script>
 <script src="gestao.js?v=17"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>

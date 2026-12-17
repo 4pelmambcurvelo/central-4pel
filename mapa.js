@@ -56,7 +56,7 @@
   var oficiosItens = [];
   var oficioPorLinha = {};
   var SEDES = {
-    'Curvelo': [-18.78940, -44.42042],
+    'Curvelo': [-18.75240, -44.43387],
     'Buenópolis': [-17.87009, -44.17262],
     'Três Marias': [-18.23059, -45.24046],
     'São Romão': [-16.36850, -45.07058],
@@ -66,6 +66,47 @@
   var emAtendimento = {};
   var emHistorico = {};
   function emAnd_(chave) { return emAtendimento[chave] || null; }
+  function balcaoSemLocal_(b) {
+    return (b.lat === null || b.lat === undefined || b.lng === null || b.lng === undefined) || b.localOrigem === 'SEDE';
+  }
+  function oficioSemLocal_(o) {
+    return o.lat === null || o.lat === undefined || o.lng === null || o.lng === undefined;
+  }
+  var semLocalSeq = 0;
+  function marcadorArrastavel_(item, latBase, lngBase, fonte, chave, htmlPopupStr) {
+    var i = semLocalSeq++;
+    var lat = latBase + (i % 5) * 0.0016, lng = lngBase + Math.floor(i / 5) * 0.0016;
+    var icone = L.divIcon({
+      className: '',
+      html: '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#616161;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5);color:#fff;font:bold 14px sans-serif;display:flex;align-items:center;justify-content:center;transform:rotate(-45deg)"><span style="transform:rotate(45deg)">?</span></div>',
+      iconSize: [26, 26], iconAnchor: [13, 24]
+    });
+    var m = L.marker([lat, lng], { icon: icone, draggable: true });
+    m.bindPopup(htmlPopupStr + '<div style="margin-top:5px"><b>Local não identificado.</b> Arraste o pino até o local correto — a posição é salva ao soltar.</div>', { maxWidth: 320 });
+    m.on('dragend', function () {
+      var ll = m.getLatLng();
+      google.script.run
+        .withSuccessHandler(function () {
+          item.lat = ll.lat; item.lng = ll.lng;
+          if (fonte === 'BALCAO') item.localOrigem = 'MANUAL';
+          var av = document.getElementById('aviso');
+          av.textContent = 'Posição salva: ' + chave;
+          av.style.display = 'block';
+          setTimeout(function () { av.style.display = 'none'; }, 3500);
+          desenhar(false);
+        })
+        .withFailureHandler(function (erro) {
+          if (falhaAcesso(erro)) return;
+          var av = document.getElementById('aviso');
+          av.textContent = 'Erro ao salvar a posição: ' + erro.message;
+          av.style.display = 'block';
+          setTimeout(function () { av.style.display = 'none'; }, 5000);
+          desenhar(false);
+        })
+        .salvarLocalizacao(TOKEN, fonte, chave, ll.lat, ll.lng);
+    });
+    return m;
+  }
   function historicoHtml_(chave) {
     var hs = emHistorico[chave] || [];
     if (!hs.length) return '';
@@ -376,6 +417,7 @@
     camadaPontos.clearLayers();
     camadaPoligonal.clearLayers();
     grupoMarkers = {};
+    semLocalSeq = 0;
     marcadores = {};
     desenharBalcao();
     desenharMpPj();
@@ -388,6 +430,7 @@
     var paraMapaMc = [];
 
     pontos.forEach(function (p) {
+      if (sit === 'semlocal') return;
       if (grupSelecionado !== 'TODOS' && p.grupamento !== grupSelecionado) return;
       if (!anosSel[p.ano || '']) return;
       var eaMc = emAnd_('MC:' + p.geocod);
@@ -450,6 +493,13 @@
       'pendentes <span class="pend">' + nPend + '</span> · em atendimento ' +
       '<span style="color:#ef6c00">' + nAndTot + '</span> · atendidos ' +
       '<span class="atend">' + nAtend + '</span>';
+    if (sit === 'semlocal') {
+      var nSem = 0;
+      balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && b.status !== 'Atendida') nSem++; });
+      oficiosItens.forEach(function (o) { if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && oficioSemLocal_(o) && o.status !== 'Concluído') nSem++; });
+      document.getElementById('contador').innerHTML =
+        '<span style="color:#616161"><b>' + nSem + ' demandas sem localização</b></span> — arraste os pinos cinza para o local certo';
+    }
 
     if (ajustarMapa && exibidos.length) {
       var bounds = L.latLngBounds(exibidos.map(function (p) { return [p.lat, p.lng]; }));
@@ -613,7 +663,8 @@
            '</b><table>' + linhas + '</table>' + (histP ? '<div style="margin-top:4px">' + histP + '</div>' : '') +
            '<div style="margin-top:7px"><a href="https://www.google.com/maps/dir/?api=1&destination=' +
            p.lat + ',' + p.lng + '" target="_blank" rel="noopener"><b>Traçar rota até o ponto</b></a></div>' +
-           (p.atendido ? '' : '<button class="acao" onclick="adicionarCartaoDoMapa(\'MC:' + esc(p.geocod) + '\')">Adicionar ao cartão programa</button>') +
+           (p.atendido ? '' : '<a class="acao" style="display:inline-block;text-decoration:none;margin:0 6px 6px 0" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec?geocod=' + encodeURIComponent(p.geocod || '') + '" target="_blank" rel="noopener">Responder MC</a>' +
+           '<button class="acao" onclick="adicionarCartaoDoMapa(\'MC:' + esc(p.geocod) + '\')">Adicionar ao cartão programa</button>') +
            '<div class="docs" id="docs-' + esc(p.geocod) + '">' +
            '<span class="carregando-docs">Carregando espelho e poligonal...</span></div>' + htmlPoligonalEnviada() + '</div>';
   }
@@ -766,6 +817,15 @@
       var selD = document.getElementById('selDemandas');
       if (selD && selD.value !== 'todas' && selD.value !== 'balcao') { selD.value = 'balcao'; aplicarTipoDemanda(); }
       if (grupSelecionado !== 'TODOS' && bAch.gp !== grupSelecionado) selecionarGrupamento(bAch.gp, false);
+      if (balcaoSemLocal_(bAch) && bAch.status === 'Atendida') {
+        aviso.textContent = 'A denúncia ' + bAch.protocolo + ' está atendida e sem localização definida.';
+        aviso.style.display = 'block';
+        return;
+      }
+      if (balcaoSemLocal_(bAch) && situacaoFiltro() !== 'semlocal') {
+        document.getElementById('selSituacao').value = 'semlocal';
+        desenhar(false);
+      }
       var mb = marcadoresBalcao[bAch.protocolo];
       if (mb) {
         irAoMarcador(mb);
@@ -788,6 +848,15 @@
       var selD2 = document.getElementById('selDemandas');
       if (selD2 && selD2.value !== 'todas' && selD2.value !== 'mppj') { selD2.value = 'mppj'; aplicarTipoDemanda(); }
       if (grupSelecionado !== 'TODOS' && oAch.gp !== grupSelecionado) selecionarGrupamento(oAch.gp, false);
+      if (oficioSemLocal_(oAch) && oAch.status === 'Concluído') {
+        aviso.textContent = 'O ofício ' + oAch.numero + ' está concluído e sem localização definida.';
+        aviso.style.display = 'block';
+        return;
+      }
+      if (oficioSemLocal_(oAch) && situacaoFiltro() !== 'semlocal') {
+        document.getElementById('selSituacao').value = 'semlocal';
+        desenhar(false);
+      }
       var mo = null, moIx = -1;
       camadaMpPj.eachLayer(function (l) {
         if (l._demanda && l._demanda.tipo === 'OFICIO' && String(l._demanda.chave) === String(oAch.linha)) mo = l;
@@ -932,6 +1001,105 @@
     cql_filter: FILTRO_CAR_MUNICIPIOS,
     attribution: 'CAR: SICAR/SFB'
   });
+  /* --------------- camadas ambientais externas (WMS) --------------- */
+  var MUNICIPIOS_PEL = ['Corinto', 'Curvelo', 'Inimutaba', 'Morro da Garça', 'Presidente Juscelino', 'Augusto de Lima', 'Buenópolis', 'Joaquim Felício', 'Santo Hipólito', 'Felixlândia', 'Três Marias', 'Santa Fé de Minas', 'São Romão', 'Buritizeiro', 'Jequitaí', 'Lassance', 'Pirapora', 'Várzea da Palma'];
+  var camadaMineracao = L.tileLayer.wms('https://geo.anm.gov.br/arcgis/services/SIGMINE/dados_anm/MapServer/WMSServer', {
+    layers: '0', format: 'image/png', transparent: true,
+    version: '1.1.1', pane: 'paneCar', opacity: 0.85,
+    attribution: 'Mineração: ANM/SIGMINE'
+  });
+  document.getElementById('chkMineracao').addEventListener('change', function () {
+    if (this.checked) camadaMineracao.addTo(mapa);
+    else mapa.removeLayer(camadaMineracao);
+  });
+  mapa.on('click', function (e) {
+    if (!mapa.hasLayer(camadaMineracao)) return;
+    var pt = mapa.latLngToContainerPoint(e.latlng);
+    var sz = mapa.getSize();
+    var p3857 = L.CRS.EPSG3857.project(mapa.getBounds().getSouthWest());
+    var p3857b = L.CRS.EPSG3857.project(mapa.getBounds().getNorthEast());
+    var url = 'https://geo.anm.gov.br/arcgis/services/SIGMINE/dados_anm/MapServer/WMSServer' +
+      '?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=0&query_layers=0&styles=' +
+      '&srs=EPSG:3857&bbox=' + [p3857.x, p3857.y, p3857b.x, p3857b.y].join(',') +
+      '&width=' + sz.x + '&height=' + sz.y + '&x=' + Math.round(pt.x) + '&y=' + Math.round(pt.y) +
+      '&info_format=application/json&feature_count=1';
+    fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
+      if (!gj || !gj.features || !gj.features.length) return;
+      var pr = gj.features[0].properties || {};
+      var linhas = ['<b>Processo minerário (ANM)</b>'];
+      [['PROCESSO', 'Processo'], ['FASE', 'Fase'], ['NOME', 'Titular'], ['SUBSTANCIA', 'Substância'], ['USO', 'Uso'], ['AREA_HA', 'Área (ha)'], ['MUNICIPIO', 'Município'], ['ULTIMO_EVENTO', 'Último evento']].forEach(function (par) {
+        var v = pr[par[0]];
+        if (v === undefined) { for (var k in pr) { if (k.toUpperCase() === par[0]) { v = pr[k]; break; } } }
+        if (v) linhas.push(par[1] + ': ' + esc(String(v)));
+      });
+      if (linhas.length === 1) {
+        Object.keys(pr).slice(0, 8).forEach(function (k) { linhas.push(k + ': ' + esc(String(pr[k]))); });
+      }
+      L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
+    }).catch(function () {});
+  });
+
+  /* --------------- camadas ambientais (IDE-Sisema, ICMBio, IBAMA, INPE, INCRA) --------------- */
+  var IDE_WMS = 'https://geoserver.meioambiente.mg.gov.br/ows';
+  function wmsSimples_(url, layers, extra) {
+    var o = { layers: layers, format: 'image/png', transparent: true, version: '1.1.1', pane: 'paneCar', opacity: 0.85 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return L.tileLayer.wms(url, o);
+  }
+  var LAYERS_IDE = {
+    chkUc: 'IDE:ide_2010_mg_unidades_conservacao_estaduais_pol,IDE:ide_2010_mg_unidades_conservacao_federais_pol,IDE:ide_2010_mg_unidades_conservacao_municipais_pol',
+    chkBacias: 'IDE:ide_1108_mg_circunscricoes_hidrograficas_pol',
+    chkRios: 'IDE:ide_0104_mg_hidrografia_principal_lin'
+  };
+  var camadasAmb = {
+    chkUc: wmsSimples_(IDE_WMS, LAYERS_IDE.chkUc, { attribution: 'UCs: IDE-Sisema' }),
+    chkBacias: wmsSimples_(IDE_WMS, LAYERS_IDE.chkBacias, { attribution: 'Bacias: IDE-Sisema' }),
+    chkRios: wmsSimples_(IDE_WMS, LAYERS_IDE.chkRios, { attribution: 'Hidrografia: IDE-Sisema' }),
+    chkEmbargos: wmsSimples_('https://pamgia.ibama.gov.br/server/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/WMSServer', '0', { attribution: 'Embargos: IBAMA' }),
+    chkDeter: wmsSimples_('https://terrabrasilis.dpi.inpe.br/geoserver/ows', 'deter-cerrado-nb:deter_cerrado', { attribution: 'DETER: INPE', time: new Date().getFullYear() + '-01-01/' + new Date().getFullYear() + '-12-31' }),
+    chkCavernas: wmsSimples_('https://geoservicos.inde.gov.br/geoserver/ICMBio/ows', 'ICMBio:canie_052026_p', { attribution: 'Cavernas: ICMBio/CECAV' }),
+    chkSigef: wmsSimples_('https://geoportal.incra.gov.br/geoserver/wms', 'geonode:sigef_geo', { attribution: 'SIGEF: INCRA' })
+  };
+  Object.keys(camadasAmb).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', function () {
+      if (this.checked) camadasAmb[id].addTo(mapa);
+      else mapa.removeLayer(camadasAmb[id]);
+    });
+  });
+  mapa.on('click', function (e) {
+    var ativas = [];
+    ['chkUc', 'chkBacias', 'chkRios'].forEach(function (id) {
+      var c = document.getElementById(id);
+      if (c && c.checked && mapa.hasLayer(camadasAmb[id])) ativas.push(LAYERS_IDE[id]);
+    });
+    if (!ativas.length) return;
+    var layers = ativas.join(',');
+    var pt = mapa.latLngToContainerPoint(e.latlng);
+    var sz = mapa.getSize();
+    var sw = L.CRS.EPSG3857.project(mapa.getBounds().getSouthWest());
+    var ne = L.CRS.EPSG3857.project(mapa.getBounds().getNorthEast());
+    var url = IDE_WMS + '?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=' + layers +
+      '&query_layers=' + layers + '&styles=&srs=EPSG:3857&bbox=' + [sw.x, sw.y, ne.x, ne.y].join(',') +
+      '&width=' + sz.x + '&height=' + sz.y + '&x=' + Math.round(pt.x) + '&y=' + Math.round(pt.y) +
+      '&info_format=application/json&feature_count=3';
+    fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
+      if (!gj || !gj.features || !gj.features.length) return;
+      var pr = gj.features[0].properties || {};
+      var linhas = ['<b>Camada ambiental (IDE-Sisema)</b>'];
+      var mostrados = 0;
+      for (var k in pr) {
+        if (mostrados >= 7) break;
+        var v = pr[k];
+        if (v === null || v === '' || typeof v === 'object') continue;
+        linhas.push(esc(k) + ': ' + esc(String(v)));
+        mostrados++;
+      }
+      if (linhas.length > 1) L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
+    }).catch(function () {});
+  });
+
   document.getElementById('chkCar').addEventListener('change', function () {
     if (this.checked) camadaCar.addTo(mapa);
     else mapa.removeLayer(camadaCar);
@@ -988,6 +1156,7 @@
     }
     if (origem === 'SEDE') h += '<i>Local aproximado: sede do GP (denúncia sem coordenadas).</i><br>';
     else if (origem === 'ENDERECO') h += '<i>Local pelo endereço informado (aproximado).</i><br>';
+    else if (origem === 'MANUAL') h += '<i>Local definido manualmente no mapa.</i><br>';
     if (b.pdf) h += '<a href="' + esc(b.pdf) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a><br>';
     if (lat !== null && lng !== null) {
       h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
@@ -1026,6 +1195,18 @@
       return grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
     });
     var sitB = situacaoFiltro();
+    if (sitB === 'semlocal') {
+      itens.filter(function (b) { return balcaoSemLocal_(b) && b.status !== 'Atendida'; }).forEach(function (b) {
+        var sd = SEDES[b.gp];
+        if (!sd) return;
+        var m = marcadorArrastavel_(b, sd[0], sd[1], 'BALCAO', b.protocolo, htmlPopupBalcao(b, sd[0], sd[1], 'SEDE'));
+        m._demanda = { tipo: 'BALCAO', chave: b.protocolo, gp: b.gp };
+        m.addTo(camadaBalcao);
+        marcadoresBalcao[b.protocolo] = m;
+      });
+      desenharPainelBalcao();
+      return;
+    }
     if (sitB === 'pendentes') itens = itens.filter(function (b) { return b.status !== 'Atendida' && !emAnd_('BALCÃO:' + b.protocolo); });
     if (sitB === 'andamento') itens = itens.filter(function (b) { return b.status !== 'Atendida' && !!emAnd_('BALCÃO:' + b.protocolo); });
     if (sitB === 'atendidos') itens = itens.filter(function (b) { return b.status === 'Atendida'; });
@@ -1034,11 +1215,8 @@
       return;
     }
     itens.forEach(function (b) {
+          if (balcaoSemLocal_(b)) return;
           var lat = b.lat, lng = b.lng, origem = b.localOrigem || '';
-          if (lat === null || lng === null) {
-            var sd = SEDES[b.gp];
-            if (sd) { lat = sd[0]; lng = sd[1]; origem = 'SEDE'; }
-          }
           if (b.status !== 'Atendida') {
             registrarCartaoMapa('BALCAO:' + b.protocolo, {
               fonte: 'BALCÃO', codigo: b.protocolo, gp: b.gp || '', municipio: b.municipio || '',
@@ -1418,6 +1596,20 @@
     if (typeof camadaMpPj === 'undefined') return;
     camadaMpPj.clearLayers();
     var paraMapaOf = [];
+    if (situacaoFiltro() === 'semlocal') {
+      if (!grupSelecionado) return;
+      oficiosItens.forEach(function (o) {
+        if (grupSelecionado !== 'TODOS' && o.gp !== grupSelecionado) return;
+        if (!oficioSemLocal_(o)) return;
+        if (o.status === 'Concluído') return;
+        var sd = SEDES[o.gp];
+        if (!sd) return;
+        var m = marcadorArrastavel_(o, sd[0], sd[1], 'OFICIO', String(o.linha), htmlPopupOficio(o, sd[0], sd[1], true));
+        m._demanda = { tipo: 'OFICIO', chave: String(o.linha), gp: o.gp };
+        m.addTo(camadaMpPj);
+      });
+      return;
+    }
     if (!grupSelecionado) return;
     var sitO = situacaoFiltro();
     oficiosItens.forEach(function (o) {
@@ -1426,11 +1618,7 @@
       if (sitO === 'andamento' && (o.status === 'Concluído' || !emAnd_('OFÍCIO:' + o.numero))) return;
       if (sitO === 'atendidos' && o.status !== 'Concluído') return;
       var lat = o.lat, lng = o.lng, aprox = false;
-      if (lat === null || lat === undefined) {
-        var sd = SEDES[o.gp];
-        if (!sd) return;
-        lat = sd[0]; lng = sd[1]; aprox = true;
-      }
+      if (lat === null || lat === undefined) return;
       if (o.status !== 'Concluído') {
         registrarCartaoMapa('OFICIO:' + o.linha, {
           fonte: 'OFÍCIO', codigo: o.numero, gp: o.gp || '', municipio: '', endereco: o.endereco || '', assunto: o.orgao || '',
