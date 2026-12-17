@@ -12,6 +12,9 @@
   #p4-topo .titulo { font-weight: bold; font-size: 16px; }
   #p4-topo .sub { font-size: 11px; opacity: .85; font-weight: normal; }
   #btnSair, #btnVoltarMapa { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  .topo-busca { display: flex; gap: 6px; align-items: center; }
+  .topo-busca input { width: 230px; max-width: 36vw; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,.6); font-size: 13px; box-sizing: border-box; }
+  #p4-topo #btnBuscar { background: #E8A33D; border: 1px solid #E8A33D; color: #222; border-radius: 6px; padding: 5px 12px; font-size: 13px; font-weight: bold; cursor: pointer; width: auto; margin: 0; }
   #btnVoltarMapa { margin-right: 8px; font-weight: bold; }
   #p4-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: #fff; border-top: 1px solid #cfd8cf; display: flex; z-index: 1500; }
   #p4-nav button { flex: 1; background: none; border: none; font-size: 12px; color: #555; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -244,7 +247,7 @@
     width: 100%; box-sizing: border-box; text-align: left;
     background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px;
     padding: 9px 10px; margin-bottom: 6px; font-size: 14px; cursor: pointer;
-  }#pg-demandas .gp-item:hover { background: #EFE8D6; }#pg-demandas .gp-item.ativo { background: #373435; color: #fff; border-color: #373435; }#pg-demandas .gp-item .qtd { font-size: 12px; color: #777; }#pg-demandas .gp-item.ativo .qtd { color: #DCD6C8; }#pg-demandas .sit-item { display: block; font-size: 14px; padding: 4px 0; cursor: pointer; }#pg-demandas #busca {
+  }#pg-demandas .gp-item:hover { background: #EFE8D6; }#pg-demandas .gp-item.ativo { background: #373435; color: #fff; border-color: #373435; }#pg-demandas .gp-item .qtd { font-size: 12px; color: #777; }#pg-demandas .gp-item.ativo .qtd { color: #DCD6C8; }#pg-demandas .sit-item { display: block; font-size: 14px; padding: 4px 0; cursor: pointer; } .sel-lista { width: 100%; padding: 8px; font-size: 14px; border: 1px solid #b9b3a4; border-radius: 6px; background: #fff; color: #222; box-sizing: border-box; } #acoesDemandas .mini-link { display: block; margin-top: 6px; }#pg-demandas #busca {
     width: 100%; box-sizing: border-box; font-size: 14px; padding: 8px;
     border: 1px solid #999; border-radius: 5px; margin-bottom: 6px;
   }#pg-demandas #btnBuscar {
@@ -464,6 +467,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <div id="p4-topo" style="display:none">
   <div><span class="titulo">Sistemas 4 PEL</span> <span class="sub">2ª Cia PM MAMB</span></div>
+  <div class="topo-busca"><input type="text" id="busca" placeholder="Buscar por código (MC, balcão, ofício)"><button id="btnBuscar">Buscar</button></div>
   <div><button id="btnVoltarMapa">&#8592; Voltar ao mapa</button><button id="btnSair">Sair</button></div>
 </div>
 
@@ -520,25 +524,14 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   <div class="secao">
     <button class="menu-toggle" id="btnDemandas">Demandas <span class="seta">▾</span></button>
     <div id="corpoDemandas">
-      <div class="demanda-tipo">
-        <label class="sit-item"><input type="checkbox" id="chkPontos" checked> <b>MC</b> — Monitoramento Contínuo</label>
-        <a class="mini-link" href="https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec" target="_blank" rel="noopener">Registrar atendimento — Responder MC</a>
-      </div>
-      <div class="demanda-tipo">
-        <label class="sit-item"><input type="checkbox" id="chkBalcao" checked> <b>GP</b> — Denúncias de balcão</label>
-        <a class="mini-link" href="#" data-ir="balcao">Nova denúncia de balcão</a>
-        <a class="mini-link" href="#" id="linkPainelBalcao">Abrir o painel de denúncias</a>
-      </div>
-      <div class="demanda-tipo">
-        <a class="demanda-link" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener"><b>DEN</b> — Denúncias <span class="vai">abrir na Sala de Apoio →</span></a>
-      </div>
-      <div class="demanda-tipo">
-        <a class="demanda-link" href="https://andersonarcari.github.io/sala-de-apoio-virtual/" target="_blank" rel="noopener"><b>DDU</b> — Denúncias <span class="vai">abrir na Sala de Apoio →</span></a>
-      </div>
-      <div class="demanda-tipo">
-        <label class="sit-item"><input type="checkbox" id="chkMpPj" checked> <b>MP/PJ</b> — Ofícios do MP e do Judiciário</label>
-        <a class="mini-link" href="#" id="linkMpPj">Abrir o painel de ofícios</a>
-      </div>
+      <select id="selDemandas" class="sel-lista">
+        <option value="todas" selected>Todas as demandas</option>
+        <option value="mc">MC — Monitoramento Contínuo</option>
+        <option value="balcao">GP — Denúncias de balcão</option>
+        <option value="denddu">DEN/DDU — Sala de Apoio Virtual</option>
+        <option value="mppj">MP/PJ — Ofícios do MP e do Judiciário</option>
+      </select>
+      <div id="acoesDemandas"></div>
     </div>
   </div>
 
@@ -548,13 +541,18 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <h2>Ano</h2>
       <div id="listaAnos"></div>
       <h2 style="margin-top:10px;">Situação</h2>
-      <label class="sit-item"><input type="radio" name="sit" value="" checked> Todos</label>
-      <label class="sit-item"><input type="radio" name="sit" value="pendentes"> Pendentes</label>
-      <label class="sit-item"><input type="radio" name="sit" value="atendidos"> Atendidos</label>
+      <select id="selSituacao" class="sel-lista">
+        <option value="" selected>Todos</option>
+        <option value="pendentes">Pendentes</option>
+        <option value="andamento">Em atendimento</option>
+        <option value="atendidos">Atendidos</option>
+      </select>
       <h2 style="margin-top:10px;">Mapa de fundo</h2>
-      <label class="sit-item"><input type="radio" name="fundo" value="mapa" checked> Mapa (ruas)</label>
-      <label class="sit-item"><input type="radio" name="fundo" value="satelite"> Satélite</label>
-      <label class="sit-item"><input type="radio" name="fundo" value="relevo"> Relevo</label>
+      <select id="selFundo" class="sel-lista">
+        <option value="mapa" selected>Mapa (ruas)</option>
+        <option value="satelite">Satélite</option>
+        <option value="relevo">Relevo</option>
+      </select>
       <h2 style="margin-top:10px;">Camadas</h2>
       <label class="sit-item"><input type="checkbox" id="chkLimites" checked> Limites dos municípios</label>
       <label class="sit-item"><input type="checkbox" id="chkRodovias"> Rodovias (malha viária)</label>
@@ -562,12 +560,6 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <label class="sit-item"><input type="checkbox" id="chkCar"> CAR — imóveis rurais (SICAR)</label>
       <label class="sit-item"><input type="checkbox" id="chkNomes" checked> Nomes dos municípios</label>
     </div>
-  </div>
-
-  <div class="secao">
-    <h2>Buscar por GEOCOD_IEF</h2>
-    <input type="text" id="busca" placeholder="Ex.: 245100126">
-    <button id="btnBuscar">Buscar</button>
   </div>
 
   <div id="contador"><span class="nada">Nenhum grupamento selecionado.</span></div>
@@ -1263,8 +1255,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=15"></script>
-<script src="gestao.js?v=10"></script>
+<script src="mapa.js?v=18"></script>
+<script src="gestao.js?v=11"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=6"></script>
 <script src="agenda.js?v=6"></script>

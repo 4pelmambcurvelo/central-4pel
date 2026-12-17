@@ -950,10 +950,13 @@
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
-      demandas.push({ texto: texto, minutos: d.minutos || 60 });
+      demandas.push({ texto: texto, minutos: d.minutos || 60, fonte: d.fonte || '', codigo: d.codigo || '' });
     });
     if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão nesta data.'; return; }
+    var eqTxt = (document.getElementById('cFuncoes').textContent || '').trim();
+    if (!eqTxt) eqTxt = atualizarFuncoes().join(', ');
     var p = {
+      data: dataSel, gp: gp(), equipe: eqTxt,
       tipo: document.getElementById('cTipo').value,
       inicio: document.getElementById('cInicio').value,
       fim: document.getElementById('cFim').value,

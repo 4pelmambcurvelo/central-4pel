@@ -39,15 +39,13 @@
   };
   var fundoAtual = fundos.mapa.addTo(mapa);
 
-  document.querySelectorAll('input[name="fundo"]').forEach(function (r) {
-    r.addEventListener('change', function () {
-      var novo = fundos[this.value];
-      if (!novo || novo === fundoAtual) return;
-      mapa.removeLayer(fundoAtual);
-      fundoAtual = novo;
-      fundoAtual.addTo(mapa);
-      fundoAtual.bringToBack();
-    });
+  document.getElementById('selFundo').addEventListener('change', function () {
+    var novo = fundos[this.value];
+    if (!novo || novo === fundoAtual) return;
+    mapa.removeLayer(fundoAtual);
+    fundoAtual = novo;
+    fundoAtual.addTo(mapa);
+    fundoAtual.bringToBack();
   });
 
   var camadaPontos = L.layerGroup().addTo(mapa);
@@ -65,6 +63,24 @@
     'Pirapora': [-17.34219, -44.94501]
   };
   var cartaoDoMapa = {};
+  var emAtendimento = {};
+  function emAnd_(chave) { return emAtendimento[chave] || null; }
+  function dataBR_(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+  }
+  function carregarEmAtendimento() {
+    google.script.run
+      .withSuccessHandler(function (lista) {
+        emAtendimento = {};
+        (lista || []).forEach(function (r) {
+          if (r.fonte && r.codigo) emAtendimento[r.fonte + ':' + r.codigo] = r;
+        });
+        if (grupSelecionado) desenhar(false);
+      })
+      .withFailureHandler(function () {})
+      .getEmAtendimento(TOKEN);
+  }
   function registrarCartaoMapa(chave, item) { cartaoDoMapa[chave] = item; }
   var cartaoChavePendente = null;
   function adicionarCartaoDoMapa(chave) {
@@ -201,40 +217,31 @@
       div.innerHTML = '<span style="font-size:13px;color:#777">Carregando...</span>';
       return;
     }
+    var selA = document.createElement('select');
+    selA.id = 'selAnos';
+    selA.className = 'sel-lista';
+    var opT = document.createElement('option');
+    opT.value = '';
+    opT.textContent = 'Todos os anos';
+    selA.appendChild(opT);
     anos.forEach(function (a) {
-      var lab = document.createElement('label');
-      lab.className = 'sit-item';
-      var chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.className = 'chk-ano';
-      chk.value = a;
-      chk.checked = true;
-      chk.addEventListener('change', function () { if (grupSelecionado) desenhar(false); });
-      lab.appendChild(chk);
-      lab.appendChild(document.createTextNode(' ' + (a || 'Sem ano') + ' (' + cont[a] + ')'));
-      div.appendChild(lab);
+      var op = document.createElement('option');
+      op.value = a;
+      op.textContent = (a || 'Sem ano') + ' (' + cont[a] + ')';
+      selA.appendChild(op);
     });
+    selA.addEventListener('change', function () { if (grupSelecionado) desenhar(false); });
+    div.appendChild(selA);
   }
 
   function anosSelecionados() {
     var sel = {};
-    document.querySelectorAll('.chk-ano').forEach(function (c) {
-      if (c.checked) sel[c.value] = true;
+    var elA = document.getElementById('selAnos');
+    var v = elA ? elA.value : '';
+    pontos.forEach(function (p) {
+      if (!v || (p.ano || '') === v) sel[p.ano || ''] = true;
     });
     return sel;
-  }
-
-  /* ------------------------------ pontos ------------------------------ */
-
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function situacaoFiltro() {
-    var r = document.querySelector('input[name="sit"]:checked');
-    return r ? r.value : '';
   }
 
   function desenhar(ajustarMapa) {
@@ -248,22 +255,24 @@
 
     var sit = situacaoFiltro();
     var anosSel = anosSelecionados();
-    var nPend = 0, nAtend = 0;
+    var nPend = 0, nAtend = 0, nAnd = 0;
     var exibidos = [];
 
     pontos.forEach(function (p) {
       if (grupSelecionado !== 'TODOS' && p.grupamento !== grupSelecionado) return;
       if (!anosSel[p.ano || '']) return;
-      if (sit === 'pendentes' && p.atendido) return;
+      var eaMc = emAnd_('MC:' + p.geocod);
+      if (sit === 'pendentes' && (p.atendido || eaMc)) return;
+      if (sit === 'andamento' && (p.atendido || !eaMc)) return;
       if (sit === 'atendidos' && !p.atendido) return;
-      if (p.atendido) nAtend++; else nPend++;
+      if (p.atendido) nAtend++; else if (eaMc) nAnd++; else nPend++;
       exibidos.push(p);
 
       var m = L.circleMarker([p.lat, p.lng], {
         radius: 6,
         color: '#ffffff',
         weight: 1.5,
-        fillColor: p.atendido ? COR_ATENDIDO : COR_PENDENTE,
+        fillColor: p.atendido ? COR_ATENDIDO : (eaMc ? '#ef6c00' : COR_PENDENTE),
         fillOpacity: 0.9
       });
       m._ponto = p;
@@ -286,7 +295,8 @@
     });
 
     document.getElementById('contador').innerHTML =
-      'pendentes <span class="pend">' + nPend + '</span> · atendidos ' +
+      'pendentes <span class="pend">' + nPend + '</span> · em atendimento ' +
+      '<span style="color:#ef6c00">' + nAnd + '</span> · atendidos ' +
       '<span class="atend">' + nAtend + '</span>';
 
     if (ajustarMapa && exibidos.length) {
@@ -444,6 +454,8 @@
     linha('Data atendimento', p.dataAtendimento);
     linha('REDS', p.reds);
     linha('Auto de infração', p.ai);
+    var eaP = emAnd_('MC:' + p.geocod);
+    if (eaP && !p.atendido) linha('Em atendimento', 'Cartão programa de ' + dataBR_(eaP.data) + (eaP.equipe ? ' — Equipe: ' + eaP.equipe : ''));
     return '<div class="popup-mc"><b class="geocod">' + esc(p.geocod || '(sem GEOCOD)') +
            '</b><table>' + linhas + '</table>' +
            '<div style="margin-top:7px"><a href="https://www.google.com/maps/dir/?api=1&destination=' +
@@ -547,56 +559,131 @@
 
   /* ------------------------------ busca ------------------------------ */
 
+  var buscarTentativas = 0;
   function buscar() {
+    var pgD = document.getElementById('pg-demandas');
+    if (pgD && !pgD.classList.contains('ativa')) mostrarPagina('demandas');
+    if (!pontos.length && !balcaoItens.length && !oficiosItens.length && buscarTentativas < 6) {
+      buscarTentativas++;
+      setTimeout(buscar, 700);
+      return;
+    }
+    buscarTentativas = 0;
     var termo = document.getElementById('busca').value.trim().toUpperCase();
+    var termoDig = termo.replace(/\D/g, '');
     var aviso = document.getElementById('aviso');
     aviso.style.display = 'none';
     if (!termo) return;
 
     if (!grupSelecionado) selecionarGrupamento('TODOS', false);
 
+    function irAoMarcador(m) {
+      var ll = m.getLatLng();
+      mapa.flyTo(ll, 14);
+      setTimeout(function () { m.openPopup(); }, 600);
+    }
+    function naoAchou() {
+      aviso.textContent = 'Código não encontrado nas demandas do 4 PEL';
+      aviso.style.display = 'block';
+      setTimeout(function () { aviso.style.display = 'none'; }, 4000);
+    }
+
+    /* MC — por GEOCOD */
     var alvo = marcadores[termo] || null;
     if (!alvo) {
       for (var k in marcadores) {
         if (k.indexOf(termo) === 0) { alvo = marcadores[k]; break; }
       }
     }
-    if (!alvo) {
-      aviso.textContent = 'GEOCOD não encontrado nos municípios do 4 PEL';
-      aviso.style.display = 'block';
-      setTimeout(function () { aviso.style.display = 'none'; }, 4000);
-      return;
+    if (alvo) { irAoMarcador(alvo); return; }
+
+    /* Balcão — por protocolo */
+    var bAch = null;
+    balcaoItens.forEach(function (x) {
+      if (!bAch && x.protocolo && x.protocolo.toUpperCase().indexOf(termo) >= 0) bAch = x;
+    });
+    if (bAch) {
+      var selD = document.getElementById('selDemandas');
+      if (selD && selD.value !== 'todas' && selD.value !== 'balcao') { selD.value = 'balcao'; aplicarTipoDemanda(); }
+      if (grupSelecionado !== 'TODOS' && bAch.gp !== grupSelecionado) selecionarGrupamento(bAch.gp, false);
+      var mb = marcadoresBalcao[bAch.protocolo];
+      if (mb) { irAoMarcador(mb); return; }
     }
-    var ll = alvo.getLatLng();
-    mapa.flyTo(ll, 14);
-    setTimeout(function () { alvo.openPopup(); }, 600);
+
+    /* Ofícios MP/PJ — por número */
+    var oAch = null;
+    oficiosItens.forEach(function (x) {
+      if (oAch || !x.numero) return;
+      var num = String(x.numero).toUpperCase();
+      if (num.indexOf(termo) >= 0 || (termoDig && num.replace(/\D/g, '').indexOf(termoDig) >= 0)) oAch = x;
+    });
+    if (oAch) {
+      var selD2 = document.getElementById('selDemandas');
+      if (selD2 && selD2.value !== 'todas' && selD2.value !== 'mppj') { selD2.value = 'mppj'; aplicarTipoDemanda(); }
+      if (grupSelecionado !== 'TODOS' && oAch.gp !== grupSelecionado) selecionarGrupamento(oAch.gp, false);
+      var mo = null;
+      camadaMpPj.eachLayer(function (l) {
+        if (l._demanda && l._demanda.tipo === 'OFICIO' && String(l._demanda.chave) === String(oAch.linha)) mo = l;
+      });
+      if (mo) { irAoMarcador(mo); return; }
+    }
+
+    naoAchou();
   }
 
   document.getElementById('btnBuscar').addEventListener('click', buscar);
   document.getElementById('busca').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') buscar();
   });
-  document.querySelectorAll('input[name="sit"]').forEach(function (r) {
-    r.addEventListener('change', function () { if (grupSelecionado) desenhar(false); });
-  });
+  document.getElementById('selSituacao').addEventListener('change', function () { if (grupSelecionado) desenhar(false); });
   document.getElementById('chkLimites').addEventListener('change', function () {
     if (!camadaLimites) return;
     if (this.checked) camadaLimites.addTo(mapa);
     else mapa.removeLayer(camadaLimites);
   });
   document.getElementById('chkNomes').addEventListener('change', atualizarNomes);
-  document.getElementById('chkPontos').addEventListener('change', function () {
-    if (this.checked) camadaPontos.addTo(mapa);
-    else mapa.removeLayer(camadaPontos);
+  function camadaVisivel_(camada, on) {
+    if (on) camada.addTo(mapa);
+    else mapa.removeLayer(camada);
+  }
+  function abrirPainelMpPj_() {
+    document.getElementById('mpGpNome').textContent = gpOficiosMapa() || 'Todos';
+    document.getElementById('painelMpPj').style.display = 'block';
+    carregarOficiosMapa();
+  }
+  function aplicarTipoDemanda() {
+    var sel = document.getElementById('selDemandas');
+    var v = sel ? sel.value : 'todas';
+    camadaVisivel_(camadaPontos, v === 'todas' || v === 'mc');
+    camadaVisivel_(camadaBalcao, v === 'todas' || v === 'balcao');
+    camadaVisivel_(camadaMpPj, v === 'todas' || v === 'mppj');
+    var ac = document.getElementById('acoesDemandas');
+    if (!ac) return;
+    ac.innerHTML = '';
+    function acaoLink(txt, fn, href) {
+      var a = document.createElement('a');
+      a.className = 'mini-link';
+      a.href = href || '#';
+      a.textContent = txt;
+      if (href) { a.target = '_blank'; a.rel = 'noopener'; }
+      else a.addEventListener('click', function (e) { e.preventDefault(); fn(); });
+      ac.appendChild(a);
+    }
+    if (v === 'todas' || v === 'mc') acaoLink('Registrar atendimento — Responder MC', null, 'https://script.google.com/macros/s/AKfycbyre24YANXKGXg304Lu0O_LAyVIatTXY0q8Kjo3xpphGXPGcE8kVqVWmF9jHv0VAyXHdQ/exec');
+    if (v === 'todas' || v === 'balcao') {
+      acaoLink('Nova denúncia de balcão', function () { mostrarPagina('balcao'); });
+      acaoLink('Abrir o painel de denúncias', function () { abrirPainelBalcao(); });
+    }
+    if (v === 'todas' || v === 'mppj') acaoLink('Abrir o painel de ofícios', function () { abrirPainelMpPj_(); });
+  }
+  document.getElementById('selDemandas').addEventListener('change', function () {
+    if (this.value === 'denddu') {
+      window.open('https://andersonarcari.github.io/sala-de-apoio-virtual/', '_blank');
+      this.value = 'todas';
+    }
+    aplicarTipoDemanda();
   });
-  document.getElementById('chkBalcao').addEventListener('change', function () {
-    if (this.checked) camadaBalcao.addTo(mapa);
-    else mapa.removeLayer(camadaBalcao);
-  });
-  document.getElementById('chkMpPj').addEventListener('change', function () {
-    if (this.checked) camadaMpPj.addTo(mapa);
-    else mapa.removeLayer(camadaMpPj);
-  });
+  aplicarTipoDemanda();
 
   /* --------------- camadas extras: rodovias e localidades rurais --------------- */
   mapa.createPane('paneVias');
@@ -714,6 +801,8 @@
     if (b.denunciado) h += '<b>Denunciado:</b> ' + esc(b.denunciado) + '<br>';
     if (b.sintese) h += '<b>Síntese:</b> ' + esc(b.sintese) + '<br>';
     h += '<b>Status:</b> ' + esc(b.status || 'Recebida') + '<br>';
+    var eaB = emAnd_('BALCÃO:' + b.protocolo);
+    if (eaB && b.status !== 'Atendida') h += '<b>Em atendimento:</b> cartão programa de ' + dataBR_(eaB.data) + (eaB.equipe ? '<br><b>Equipe:</b> ' + esc(eaB.equipe) : '') + '<br>';
     if (b.dataAtendimento) {
       h += '<b>Atendimento:</b> ' + esc(b.dataAtendimento) +
         (b.resultado ? ' — ' + esc(b.resultado) : '') +
@@ -759,6 +848,10 @@
     var itens = balcaoItens.filter(function (b) {
       return grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
     });
+    var sitB = situacaoFiltro();
+    if (sitB === 'pendentes') itens = itens.filter(function (b) { return b.status !== 'Atendida' && !emAnd_('BALCÃO:' + b.protocolo); });
+    if (sitB === 'andamento') itens = itens.filter(function (b) { return b.status !== 'Atendida' && !!emAnd_('BALCÃO:' + b.protocolo); });
+    if (sitB === 'atendidos') itens = itens.filter(function (b) { return b.status === 'Atendida'; });
     if (!itens.length) {
       desenharPainelBalcao();
       return;
@@ -781,7 +874,7 @@
           if (lat !== null && lng !== null) {
             var m = L.circleMarker([lat, lng], {
               radius: 7, color: '#ffffff', weight: 1.5,
-              fillColor: b.status === 'Atendida' ? '#2E7A4F' : '#6a1b9a',
+              fillColor: b.status === 'Atendida' ? '#2E7A4F' : (emAnd_('BALCÃO:' + b.protocolo) ? '#ef6c00' : '#6a1b9a'),
               fillOpacity: origem === 'SEDE' ? 0.65 : 0.9,
               dashArray: origem === 'SEDE' ? '4 3' : null
             });
@@ -859,6 +952,8 @@
     if (b.endereco) h += '<div class="det-campo"><b>Local</b><span>' + esc(b.endereco) + (b.localOrigem === 'SEDE' ? ' (pino na sede do GP)' : '') + '</span></div>';
     if (b.denunciado) h += '<div class="det-campo"><b>Denunciado</b><span>' + esc(b.denunciado) + '</span></div>';
     if (b.sintese) h += '<div class="det-campo"><b>Síntese</b><span>' + esc(b.sintese) + '</span></div>';
+    var eaD = emAnd_('BALCÃO:' + b.protocolo);
+    if (eaD && !at) h += '<div class="det-campo"><b>Em atendimento</b><span>Cartão programa de ' + dataBR_(eaD.data) + (eaD.equipe ? ' — Equipe: ' + esc(eaD.equipe) : '') + '</span></div>';
     if (at) {
       h += '<div class="det-campo"><b>Atendimento</b><span>' + esc(b.dataAtendimento || '') + (b.resultado ? ' — ' + esc(b.resultado) : '') + '</span></div>';
       if (b.reds) h += '<div class="det-campo"><b>REDS</b><span>' + esc(b.reds) + '</span></div>';
@@ -913,10 +1008,7 @@
     a.download = 'denuncias-balcao-' + (grupSelecionado && grupSelecionado !== 'TODOS' ? grupSelecionado : 'todos') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
-  document.getElementById('linkPainelBalcao').addEventListener('click', function (e) {
-    e.preventDefault();
-    abrirPainelBalcao();
-  });
+
   document.getElementById('btnFecharBalcao').addEventListener('click', function () {
     painelBalcaoAberto = false;
     fecharDetalheBalcao();
@@ -994,6 +1086,7 @@
 
     carregarBalcao();
     carregarOficiosPins();
+    carregarEmAtendimento();
   }
 
   function ligarToggle(btnId, corpoId) {
@@ -1106,6 +1199,8 @@
     var h = '<div style="font-size:13px; line-height:1.45">';
     h += '<b>Ofício ' + esc(o.orgao) + ' ' + esc(o.numero) + '</b> · GP ' + esc(o.gp) + '<br>';
     h += '<b>Status:</b> ' + esc(o.status) + '<br>';
+    var eaO = emAnd_('OFÍCIO:' + o.numero);
+    if (eaO && o.status !== 'Concluído') h += '<b>Em atendimento:</b> cartão programa de ' + dataBR_(eaO.data) + (eaO.equipe ? '<br><b>Equipe:</b> ' + esc(eaO.equipe) : '') + '<br>';
     if (o.sintese) h += '<b>Síntese:</b> ' + esc(o.sintese) + '<br>';
     if (o.prazo) h += '<b>Prazo:</b> ' + esc(o.prazo) + '<br>';
     if (o.endereco) h += '<b>Local:</b> ' + esc(o.endereco) + '<br>';
@@ -1125,8 +1220,12 @@
     if (typeof camadaMpPj === 'undefined') return;
     camadaMpPj.clearLayers();
     if (!grupSelecionado) return;
+    var sitO = situacaoFiltro();
     oficiosItens.forEach(function (o) {
       if (grupSelecionado !== 'TODOS' && o.gp !== grupSelecionado) return;
+      if (sitO === 'pendentes' && (o.status === 'Concluído' || emAnd_('OFÍCIO:' + o.numero))) return;
+      if (sitO === 'andamento' && (o.status === 'Concluído' || !emAnd_('OFÍCIO:' + o.numero))) return;
+      if (sitO === 'atendidos' && o.status !== 'Concluído') return;
       var lat = o.lat, lng = o.lng, aprox = false;
       if (lat === null || lat === undefined) {
         var sd = SEDES[o.gp];
@@ -1143,7 +1242,7 @@
       }
       var m = L.circleMarker([lat, lng], {
         radius: 7, color: '#ffffff', weight: 1.5,
-        fillColor: o.status === 'Concluído' ? '#2E7A4F' : '#1565c0',
+        fillColor: o.status === 'Concluído' ? '#2E7A4F' : (emAnd_('OFÍCIO:' + o.numero) ? '#ef6c00' : '#1565c0'),
         fillOpacity: aprox ? 0.65 : 0.9,
         dashArray: aprox ? '4 3' : null
       });
@@ -1173,12 +1272,7 @@
   function gpOficiosMapa() {
     return (grupSelecionado && grupSelecionado !== 'TODOS') ? grupSelecionado : '';
   }
-  document.getElementById('linkMpPj').addEventListener('click', function (e) {
-    e.preventDefault();
-    document.getElementById('mpGpNome').textContent = gpOficiosMapa() || 'Todos';
-    document.getElementById('painelMpPj').style.display = 'block';
-    carregarOficiosMapa();
-  });
+
   document.getElementById('btnFecharMpPj').addEventListener('click', function () {
     document.getElementById('editorOficioMapa').style.display = 'none';
     document.getElementById('painelMpPj').style.display = 'none';
