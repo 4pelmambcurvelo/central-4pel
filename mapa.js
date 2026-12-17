@@ -1034,7 +1034,7 @@
   /* --------------- camadas ambientais externas (WMS) --------------- */
   var MUNICIPIOS_PEL = ['Corinto', 'Curvelo', 'Inimutaba', 'Morro da Garça', 'Presidente Juscelino', 'Augusto de Lima', 'Buenópolis', 'Joaquim Felício', 'Santo Hipólito', 'Felixlândia', 'Três Marias', 'Santa Fé de Minas', 'São Romão', 'Buritizeiro', 'Jequitaí', 'Lassance', 'Pirapora', 'Várzea da Palma'];
   var camadaMineracao = L.tileLayer.wms('https://geo.anm.gov.br/arcgis/services/SIGMINE/dados_anm/MapServer/WMSServer', {
-    layers: '0', format: 'image/png', transparent: true,
+    layers: '4', format: 'image/png', transparent: true,
     version: '1.1.1', pane: 'paneCar', opacity: 0.85,
     attribution: 'Mineração: ANM/SIGMINE'
   });
@@ -1049,23 +1049,27 @@
     var p3857 = L.CRS.EPSG3857.project(mapa.getBounds().getSouthWest());
     var p3857b = L.CRS.EPSG3857.project(mapa.getBounds().getNorthEast());
     var url = 'https://geo.anm.gov.br/arcgis/services/SIGMINE/dados_anm/MapServer/WMSServer' +
-      '?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=0&query_layers=0&styles=' +
+      '?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=4&query_layers=4&styles=' +
       '&srs=EPSG:3857&bbox=' + [p3857.x, p3857.y, p3857b.x, p3857b.y].join(',') +
       '&width=' + sz.x + '&height=' + sz.y + '&x=' + Math.round(pt.x) + '&y=' + Math.round(pt.y) +
-      '&info_format=application/json&feature_count=1';
+      '&info_format=application/geo%2Bjson&feature_count=3';
     fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
       if (!gj || !gj.features || !gj.features.length) return;
       var pr = gj.features[0].properties || {};
       var linhas = ['<b>Processo minerário (ANM)</b>'];
-      [['PROCESSO', 'Processo'], ['FASE', 'Fase'], ['NOME', 'Titular'], ['SUBSTANCIA', 'Substância'], ['USO', 'Uso'], ['AREA_HA', 'Área (ha)'], ['MUNICIPIO', 'Município'], ['ULTIMO_EVENTO', 'Último evento']].forEach(function (par) {
-        var v = pr[par[0]];
-        if (v === undefined) { for (var k in pr) { if (k.toUpperCase() === par[0]) { v = pr[k]; break; } } }
-        if (v) linhas.push(par[1] + ': ' + esc(String(v)));
+      [['Processo minerário', 'Processo'], ['Fase', 'Fase'], ['Titular', 'Titular'], ['Substância', 'Substância'], ['Uso', 'Uso'], ['Área (ha)', 'Área (ha)'], ['Último evento', 'Último evento']].forEach(function (par) {
+        if (pr[par[0]]) linhas.push(par[1] + ': ' + esc(String(pr[par[0]])));
       });
       if (linhas.length === 1) {
-        Object.keys(pr).slice(0, 8).forEach(function (k) { linhas.push(k + ': ' + esc(String(pr[k]))); });
+        Object.keys(pr).forEach(function (k) {
+          if (linhas.length >= 8) return;
+          if (/^(FID|Shape|ID)$/i.test(k) || /^Shape\.ST/i.test(k)) return;
+          var v = pr[k];
+          if (v === null || v === '' || typeof v === 'object') return;
+          linhas.push(esc(k) + ': ' + esc(String(v)));
+        });
       }
-      L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
+      if (linhas.length > 1) L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
     }).catch(function () {});
   });
 
@@ -1086,9 +1090,9 @@
     chkBacias: wmsSimples_(IDE_WMS, LAYERS_IDE.chkBacias, { attribution: 'Bacias: IDE-Sisema' }),
     chkRios: wmsSimples_(IDE_WMS, LAYERS_IDE.chkRios, { attribution: 'Hidrografia: IDE-Sisema' }),
     chkEmbargos: wmsSimples_('https://pamgia.ibama.gov.br/server/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/WMSServer', '0', { attribution: 'Embargos: IBAMA' }),
-    chkDeter: wmsSimples_('https://terrabrasilis.dpi.inpe.br/geoserver/ows', 'deter-cerrado-nb:deter_cerrado', { attribution: 'DETER: INPE', time: new Date().getFullYear() + '-01-01/' + new Date().getFullYear() + '-12-31' }),
+    chkDeter: wmsSimples_('https://terrabrasilis.dpi.inpe.br/geoserver/ows', 'deter-cerrado-nb:deter_cerrado', { attribution: 'DETER: INPE', time: new Date().getFullYear() + '-01-01/' + new Date().getFullYear() + '-12-31', cql_filter: "municipality IN ('CORINTO','CURVELO','INIMUTABA','MORRO DA GARÇA','PRESIDENTE JUSCELINO','AUGUSTO DE LIMA','BUENÓPOLIS','JOAQUIM FELÍCIO','SANTO HIPÓLITO','FELIXLÂNDIA','TRÊS MARIAS','SANTA FÉ DE MINAS','SÃO ROMÃO','BURITIZEIRO','JEQUITAÍ','LASSANCE','PIRAPORA','VÁRZEA DA PALMA')" }),
     chkCavernas: wmsSimples_('https://geoservicos.inde.gov.br/geoserver/ICMBio/ows', 'ICMBio:canie_052026_p', { attribution: 'Cavernas: ICMBio/CECAV' }),
-    chkSigef: wmsSimples_('https://geoportal.incra.gov.br/geoserver/wms', 'geonode:sigef_geo', { attribution: 'SIGEF: INCRA' })
+    chkSigef: wmsSimples_('https://geoportal.incra.gov.br/geoserver/wms', 'geonode:sigef_geo', { attribution: 'SIGEF: INCRA', cql_filter: 'municipio_id IN (3120904,3119104,3131109,3143609,3153202,3104809,3109204,3136405,3160603,3125705,3169356,3157609,3164209,3109402,3135605,3138104,3151206,3170800)' })
   };
   Object.keys(camadasAmb).forEach(function (id) {
     var el = document.getElementById(id);
@@ -1126,6 +1130,33 @@
         linhas.push(esc(k) + ': ' + esc(String(v)));
         mostrados++;
       }
+      if (linhas.length > 1) L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
+    }).catch(function () {});
+  });
+
+  var NOMES_MUN_IBGE = { 3120904: 'Curvelo', 3119104: 'Corinto', 3131109: 'Inimutaba', 3143609: 'Morro da Garça', 3153202: 'Presidente Juscelino', 3104809: 'Augusto de Lima', 3109204: 'Buenópolis', 3136405: 'Joaquim Felício', 3160603: 'Santo Hipólito', 3125705: 'Felixlândia', 3169356: 'Três Marias', 3157609: 'Santa Fé de Minas', 3164209: 'São Romão', 3109402: 'Buritizeiro', 3135605: 'Jequitaí', 3138104: 'Lassance', 3151206: 'Pirapora', 3170800: 'Várzea da Palma' };
+  mapa.on('click', function (e) {
+    if (!mapa.hasLayer(camadasAmb.chkSigef)) return;
+    var b = mapa.getBounds();
+    var pt = mapa.latLngToContainerPoint(e.latlng);
+    var sz = mapa.getSize();
+    var url = 'https://geoportal.incra.gov.br/geoserver/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo' +
+      '&LAYERS=geonode:sigef_geo&QUERY_LAYERS=geonode:sigef_geo&STYLES=&SRS=EPSG:4326' +
+      '&BBOX=' + [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',') +
+      '&WIDTH=' + sz.x + '&HEIGHT=' + sz.y + '&X=' + Math.round(pt.x) + '&Y=' + Math.round(pt.y) +
+      '&INFO_FORMAT=application/json&FEATURE_COUNT=1';
+    fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
+      if (!gj || !gj.features || !gj.features.length) return;
+      var pr = gj.features[0].properties || {};
+      var linhas = ['<b>Fazenda certificada (SIGEF/INCRA)</b>'];
+      if (pr.nome_area) linhas.push('<b>' + esc(String(pr.nome_area)) + '</b>');
+      if (pr.codigo_imovel) linhas.push('Código do imóvel: ' + esc(String(pr.codigo_imovel)));
+      if (pr.municipio_id) linhas.push('Município: ' + esc(NOMES_MUN_IBGE[pr.municipio_id] || ('cód. ' + pr.municipio_id)));
+      if (pr.area_hectares) linhas.push('Área: ' + Number(pr.area_hectares).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' ha');
+      if (pr.natureza) linhas.push('Natureza: ' + esc(String(pr.natureza)));
+      if (pr.status) linhas.push('Situação: ' + esc(String(pr.status)));
+      if (pr.registro_matricula) linhas.push('Matrícula: ' + esc(String(pr.registro_matricula)));
+      if (pr.data_aprovacao) { var d = new Date(pr.data_aprovacao); if (!isNaN(d)) linhas.push('Certificada em: ' + d.toLocaleDateString('pt-BR')); }
       if (linhas.length > 1) L.popup().setLatLng(e.latlng).setContent(linhas.join('<br>')).openOn(mapa);
     }).catch(function () {});
   });
