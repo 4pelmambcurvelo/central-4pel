@@ -79,6 +79,7 @@ function mostrarPagina(nome) {
   });
   if (nome === 'demandas') {
     if (!window.mapaIniciado) iniciarMapa();
+    else if (window.p4RecarregarEmAtendimento) p4RecarregarEmAtendimento();
     /* O mapa é criado com a página escondida (tamanho zero); ao mostrar a
        página é preciso recalcular o tamanho, senão os tiles não renderizam. */
     setTimeout(function () { if (window.mapa) mapa.invalidateSize(); }, 250);

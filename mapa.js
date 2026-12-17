@@ -69,6 +69,7 @@
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
   }
+  window.p4RecarregarEmAtendimento = function () { carregarEmAtendimento(); };
   function carregarEmAtendimento() {
     google.script.run
       .withSuccessHandler(function (lista) {
@@ -259,7 +260,7 @@
 
     var sit = situacaoFiltro();
     var anosSel = anosSelecionados();
-    var nPend = 0, nAtend = 0, nAnd = 0;
+    var nPend = 0, nAtend = 0;
     var exibidos = [];
 
     pontos.forEach(function (p) {
@@ -269,7 +270,7 @@
       if (sit === 'pendentes' && (p.atendido || eaMc)) return;
       if (sit === 'andamento' && (p.atendido || !eaMc)) return;
       if (sit === 'atendidos' && !p.atendido) return;
-      if (p.atendido) nAtend++; else if (eaMc) nAnd++; else nPend++;
+      if (p.atendido) nAtend++; else nPend++;
       exibidos.push(p);
 
       var m = L.circleMarker([p.lat, p.lng], {
@@ -298,9 +299,19 @@
       m.addTo(camadaPontos);
     });
 
+    var nAndTot = 0;
+    pontos.forEach(function (p) {
+      if ((grupSelecionado === 'TODOS' || p.grupamento === grupSelecionado) && !p.atendido && emAnd_('MC:' + p.geocod)) nAndTot++;
+    });
+    balcaoItens.forEach(function (b) {
+      if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && b.status !== 'Atendida' && emAnd_('BALCÃO:' + b.protocolo)) nAndTot++;
+    });
+    oficiosItens.forEach(function (o) {
+      if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && o.status !== 'Concluído' && emAnd_('OFÍCIO:' + o.numero)) nAndTot++;
+    });
     document.getElementById('contador').innerHTML =
       'pendentes <span class="pend">' + nPend + '</span> · em atendimento ' +
-      '<span style="color:#ef6c00">' + nAnd + '</span> · atendidos ' +
+      '<span style="color:#ef6c00">' + nAndTot + '</span> · atendidos ' +
       '<span class="atend">' + nAtend + '</span>';
 
     if (ajustarMapa && exibidos.length) {
