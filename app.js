@@ -78,10 +78,7 @@ function mostrarPagina(nome) {
     b.classList.toggle('ativa', b.getAttribute('data-ir') === nome);
   });
   if (nome === 'demandas') {
-    var dg = document.getElementById('p4-diag');
-    if (dg) { dg.style.display = 'block'; dg.textContent = 'DIAG: cliquei Demandas; mapaIniciado=' + window.mapaIniciado + '; iniciarMapa=' + (typeof iniciarMapa) + '; L=' + (typeof L) + '; mapa=' + (typeof mapa); }
     if (!window.mapaIniciado) iniciarMapa();
-    if (dg) dg.textContent += ' | depois: listaGrupamentos=' + document.getElementById('listaGrupamentos').innerHTML.length + ' chars';
     /* O mapa é criado com a página escondida (tamanho zero); ao mostrar a
        página é preciso recalcular o tamanho, senão os tiles não renderizam. */
     setTimeout(function () { if (window.mapa) mapa.invalidateSize(); }, 250);
