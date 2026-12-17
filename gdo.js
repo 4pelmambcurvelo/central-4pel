@@ -420,6 +420,8 @@
 
   function salvarMeta() {
     if (!metaAtual) return;
+    var btnSalvar = document.getElementById('metaSalvar');
+    if (btnSalvar.disabled) return;
     var dados = {
       ano: Number(document.getElementById('gdoAno').value),
       mes: Number(document.getElementById('gdoMes').value),
@@ -431,10 +433,16 @@
     if (escopo.admin) dados.anual = Number(document.getElementById('metaAnual').value) || 0;
     var erro = document.getElementById('metaErro');
     erro.textContent = '';
+    btnSalvar.disabled = true;
+    btnSalvar.textContent = 'Salvando...';
     p4Chamar('salvarMetaGdo', [P4_TOKEN, dados], function () {
+      btnSalvar.disabled = false;
+      btnSalvar.textContent = 'Salvar';
       fecharMeta();
       carregarMetas();
     }, function () {
+      btnSalvar.disabled = false;
+      btnSalvar.textContent = 'Salvar';
       erro.textContent = 'Falha ao salvar. Confira a conexão e tente de novo.';
     });
   }
