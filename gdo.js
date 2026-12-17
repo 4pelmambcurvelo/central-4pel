@@ -29,6 +29,17 @@
   window.iniciarGdo = function () {
     if (!iniciado) {
       iniciado = true;
+      document.addEventListener('click', function (e) {
+        var m = document.getElementById('gdoMsg');
+        if (m) {
+          var t = e.target;
+          m.textContent = 'CLIQUE em: ' + (t.tagName || '?') + ' id=' + (t.id || '-') + ' class=' + (t.className || '-');
+        }
+      }, true);
+      window.addEventListener('error', function (e) {
+        var m = document.getElementById('gdoMsg');
+        if (m) m.textContent = 'ERRO JS: ' + e.message;
+      });
       var selAno = document.getElementById('gdoAno');
       var agora = new Date();
       [2025, 2026, 2027].forEach(function (a) {
