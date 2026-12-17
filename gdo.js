@@ -29,17 +29,6 @@
   window.iniciarGdo = function () {
     if (!iniciado) {
       iniciado = true;
-      document.addEventListener('click', function (e) {
-        var m = document.getElementById('gdoMsg');
-        if (m) {
-          var t = e.target;
-          m.textContent = 'CLIQUE em: ' + (t.tagName || '?') + ' id=' + (t.id || '-') + ' class=' + (t.className || '-');
-        }
-      }, true);
-      window.addEventListener('error', function (e) {
-        var m = document.getElementById('gdoMsg');
-        if (m) m.textContent = 'ERRO JS: ' + e.message;
-      });
       var selAno = document.getElementById('gdoAno');
       var agora = new Date();
       [2025, 2026, 2027].forEach(function (a) {
@@ -177,12 +166,8 @@
     }).join('') + (totalLista > lista.length ? '<p class="gdo-vazio2">Mostrando ' + lista.length + ' de ' + totalLista + ' — refine pela busca.</p>' : '');
     div.querySelectorAll('.gdo-item').forEach(function (el) {
       el.addEventListener('click', function () {
-        el.style.background = '#fff59d';
         var f = fatos.filter(function (x) { return x.reds === el.getAttribute('data-reds'); })[0];
-        if (f) {
-          try { abrirVisita(f); }
-          catch (e) { el.style.background = '#ffcdd2'; el.querySelector('.gdo-item-sub').textContent = 'ERRO AO ABRIR: ' + e.message; }
-        }
+        if (f) abrirVisita(f);
       });
     });
   }
