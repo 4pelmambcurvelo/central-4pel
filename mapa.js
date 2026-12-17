@@ -1036,6 +1036,7 @@
   var camadaMineracao = L.tileLayer.wms('https://geo.anm.gov.br/arcgis/services/SIGMINE/dados_anm/MapServer/WMSServer', {
     layers: '4', format: 'image/png', transparent: true,
     version: '1.1.1', pane: 'paneCar', opacity: 0.85,
+    layerDefs: '{"4":"UF=\'MG\'"}',
     attribution: 'Mineração: ANM/SIGMINE'
   });
   document.getElementById('chkMineracao').addEventListener('change', function () {
@@ -1089,7 +1090,7 @@
     chkUc: wmsSimples_(IDE_WMS, LAYERS_IDE.chkUc, { attribution: 'UCs: IDE-Sisema' }),
     chkBacias: wmsSimples_(IDE_WMS, LAYERS_IDE.chkBacias, { attribution: 'Bacias: IDE-Sisema' }),
     chkRios: wmsSimples_(IDE_WMS, LAYERS_IDE.chkRios, { attribution: 'Hidrografia: IDE-Sisema' }),
-    chkEmbargos: wmsSimples_('https://pamgia.ibama.gov.br/server/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/WMSServer', '0', { attribution: 'Embargos: IBAMA' }),
+    chkEmbargos: wmsSimples_('https://pamgia.ibama.gov.br/server/services/01_Publicacoes_Bases/adm_embargos_ibama_a/MapServer/WMSServer', '0', { attribution: 'Embargos: IBAMA', layerDefs: '{"0":"cod_municipio IN (3120904,3119104,3131109,3143609,3153202,3104809,3109204,3136405,3160603,3125705,3169356,3157609,3164209,3109402,3135605,3138104,3151206,3170800)"}' }),
     chkDeter: wmsSimples_('https://terrabrasilis.dpi.inpe.br/geoserver/ows', 'deter-cerrado-nb:deter_cerrado', { attribution: 'DETER: INPE', time: new Date().getFullYear() + '-01-01/' + new Date().getFullYear() + '-12-31', cql_filter: "municipality IN ('CORINTO','CURVELO','INIMUTABA','MORRO DA GARÇA','PRESIDENTE JUSCELINO','AUGUSTO DE LIMA','BUENÓPOLIS','JOAQUIM FELÍCIO','SANTO HIPÓLITO','FELIXLÂNDIA','TRÊS MARIAS','SANTA FÉ DE MINAS','SÃO ROMÃO','BURITIZEIRO','JEQUITAÍ','LASSANCE','PIRAPORA','VÁRZEA DA PALMA')" }),
     chkCavernas: wmsSimples_('https://geoservicos.inde.gov.br/geoserver/ICMBio/ows', 'ICMBio:canie_052026_p', { attribution: 'Cavernas: ICMBio/CECAV' }),
     chkSigef: wmsSimples_('https://geoportal.incra.gov.br/geoserver/wms', 'geonode:sigef_geo', { attribution: 'SIGEF: INCRA', cql_filter: 'municipio_id IN (3120904,3119104,3131109,3143609,3153202,3104809,3109204,3136405,3160603,3125705,3169356,3157609,3164209,3109402,3135605,3138104,3151206,3170800)' })
