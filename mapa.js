@@ -248,16 +248,26 @@
 
   var menu = document.getElementById('menu');
   var btnMenu = document.getElementById('btnMenu');
+  var menuFundo = document.getElementById('menuFundo');
 
+  function sincronizarFundoMenu_() {
+    if (menuFundo) menuFundo.style.display = (!menu.classList.contains('fechado') && window.innerWidth <= 820) ? 'block' : 'none';
+  }
   function abrirMenu() {
     menu.classList.remove('fechado');
     btnMenu.style.display = 'none';
+    sincronizarFundoMenu_();
   }
   function fecharMenu() {
     menu.classList.add('fechado');
     btnMenu.style.display = 'block';
+    sincronizarFundoMenu_();
   }
   btnMenu.addEventListener('click', abrirMenu);
+  var btnFecharMenu = document.getElementById('btnFecharMenu');
+  if (btnFecharMenu) btnFecharMenu.addEventListener('click', fecharMenu);
+  if (menuFundo) menuFundo.addEventListener('click', fecharMenu);
+  window.addEventListener('resize', sincronizarFundoMenu_);
   if (window.innerWidth < 900) fecharMenu(); else abrirMenu();
 
   function montarListaGrupamentos() {
@@ -917,6 +927,7 @@
   function aplicarTipoDemanda() {
     var sel = document.getElementById('selDemandas');
     var v = sel ? sel.value : '';
+    if (situacaoFiltro() === 'semlocal' && grupSelecionado) { desenhar(false); return; }
     camadaVisivel_(camadaPontos, v === '' || v === 'todas' || v === 'mc');
     camadaVisivel_(camadaBalcao, v === '' || v === 'todas' || v === 'balcao');
     camadaVisivel_(camadaMpPj, v === '' || v === 'todas' || v === 'mppj');
