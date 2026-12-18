@@ -859,6 +859,9 @@
         var op = document.createElement('option');
         op.value = m.pg + ' ' + m.nome;
         op.textContent = m.pg + ' ' + m.nome;
+        // Matrícula junto da opção: é o vínculo do cartão com a
+        // equipe no app de campo (a API grava nos itens do cartão).
+        op.dataset.matricula = m.matricula || '';
         sel.appendChild(op);
       });
     if (atual) sel.value = atual;
@@ -866,6 +869,30 @@
   function comandanteCartao() {
     var sel = document.getElementById('cComandante');
     return sel ? sel.value : '';
+  }
+  // Matrícula de um comandante pelo valor do select ("PG NOME"),
+  // resolvida no efetivo do GP (a mesma lista que alimenta o select,
+  // inclusive pros comandantes escolhidos no modal do mapa).
+  // "PG NOME" repetido no mesmo GP devolve '' — sem chute: a API
+  // tenta a mesma resolução e o app cai na escolha manual.
+  function matriculaPorNomeComandante(nomeCmd) {
+    if (!nomeCmd) return '';
+    var achados = [];
+    efetivoCache.forEach(function (m) {
+      if (m.gp !== gp() || !m.ativo || !m.matricula) return;
+      if ((m.pg + ' ' + m.nome) === nomeCmd) achados.push(m.matricula);
+    });
+    return achados.length === 1
+      ? String(achados[0]).replace(/\D/g, '') : '';
+  }
+  function comandanteMatriculaCartao() {
+    var sel = document.getElementById('cComandante');
+    if (!sel || !sel.value) return '';
+    var op = sel.options[sel.selectedIndex];
+    if (op && op.dataset && op.dataset.matricula) {
+      return String(op.dataset.matricula).replace(/\D/g, '');
+    }
+    return matriculaPorNomeComandante(sel.value);
   }
 
   var selecionadasCartao = [];
@@ -899,6 +926,7 @@
     var m = document.getElementById('msgBuscaDemanda');
     if (m) m.textContent = '';
     desenharSelecionadasCartao();
+    carregarCartaoSalvo();
   }
   function minDe_(hhmm) {
     var p = String(hhmm || '').split(':');
@@ -1123,6 +1151,7 @@
     guardarHorariosCartao();
     desenharSelecionadasCartao();
     carregarOrientacoesCartao();
+    carregarCartaoSalvo();
   });
   document.getElementById('cComandante').addEventListener('change', function () {
     carregarOrientacoesCartao();
@@ -1184,15 +1213,150 @@
     var c = comandanteCartao();
     return c ? 'Comandante: ' + c : '';
   }
+  // Sequência das cargas de orientações: quando um cartão salvo é
+  // carregado (carregarCartaoSalvo), ele traz as orientações junto e
+  // invalida qualquer getOrientacoesCartao ainda em voo, pra uma
+  // resposta atrasada não apagar o texto carregado.
+  var seqOrientacoesCartao = 0;
   function carregarOrientacoesCartao() {
     var ta = document.getElementById('cOrientacoes');
     if (!ta) return;
+    var seq = ++seqOrientacoesCartao;
     google.script.run
       .withSuccessHandler(function (r) {
+        if (seq !== seqOrientacoesCartao) return;
         if (r && typeof r.orientacoes === 'string') ta.value = r.orientacoes;
       })
       .withFailureHandler(function () {})
       .getOrientacoesCartao(TOKEN, dataCartaoAtual(), gp(), equipeCartaoAtual());
+  }
+  /* ---------- reabrir cartão já gerado (edição) ----------
+     Ao abrir o gerador e ao trocar a data, consulta o cartão SALVO
+     da data (getCartaoParaEdicao). Se houver, carrega demandas,
+     horários, naturezas, turno, comandante e orientações no estado
+     do gerador — regerar substitui o salvo (a API regravar o mesmo
+     DATA+GP+EQUIPE). Sem cartão salvo, nada muda. A consulta é 1x
+     por data na sessão e NUNCA sobrescreve demandas já colocadas
+     nesta data (vindas do mapa, da busca ou digitadas à mão). */
+  var datasCartaoConsultadas = {};
+  var datasCartaoCarregadas = {};
+  function mostrarAvisoCartaoSalvo() {
+    var a = document.getElementById('avisoCartaoSalvo');
+    if (a) a.style.display = '';
+  }
+  function esconderAvisoCartaoSalvo() {
+    var a = document.getElementById('avisoCartaoSalvo');
+    if (a) a.style.display = 'none';
+  }
+  function temDemandasDaData_(dataSel) {
+    return selecionadasCartao.some(function (d) {
+      return !d.data || d.data === dataSel;
+    });
+  }
+  // Item salvo (CARTOES_ITENS) -> demanda editável do gerador, no
+  // mesmo formato das incluídas pela busca/mapa. Pro MC, o " Y ..."
+  // que o gerar anexou ao texto volta pro campo Y (yTexto): sem
+  // isso, regerar duplicaria o sufixo. A volta só acontece se o
+  // sufixo do texto confere com a natureza estruturada salva;
+  // senão, o yTexto é reconstruído da natureza/qtd salvas.
+  function demandaDeItemCartaoSalvo_(g, it, dataSel) {
+    var texto = String(it.texto || '');
+    var yTexto = '';
+    if (it.fonte === 'MC' && it.natureza) {
+      var m = texto.match(/\s+Y\s+(\S+(?:\s*[x×]\s*\d+)?)\s*$/i);
+      if (m && estruturarY_(m[1]).natureza === it.natureza) {
+        yTexto = m[1];
+        texto = texto.slice(0, m.index);
+      } else {
+        yTexto = it.natureza + (Number(it.qtd) > 1 ? ' x' + it.qtd : '');
+      }
+    }
+    return {
+      fonte: it.fonte || '', codigo: it.codigo || '', texto: texto,
+      data: dataSel,
+      inicio: it.inicio || '', fim: it.fim || '',
+      minutos: (it.inicio && it.fim)
+        ? Math.max(15, minDe_(it.fim) - minDe_(it.inicio)) : 60,
+      yTexto: yTexto,
+      comandante: g.comandante || '',
+      municipio: it.municipio || '', endereco: it.endereco || '',
+      lat: (it.lat === null || it.lat === undefined) ? '' : it.lat,
+      lng: (it.lng === null || it.lng === undefined) ? '' : it.lng
+    };
+  }
+  function carregarCartaoSalvo() {
+    var dataSel = dataCartaoAtual();
+    if (!dataSel) return;
+    if (datasCartaoCarregadas[dataSel]) { mostrarAvisoCartaoSalvo(); return; }
+    esconderAvisoCartaoSalvo();
+    if (datasCartaoConsultadas[dataSel]) return;
+    // Trabalho em andamento nesta data não é sobrescrito.
+    if (temDemandasDaData_(dataSel)) {
+      datasCartaoConsultadas[dataSel] = true;
+      return;
+    }
+    datasCartaoConsultadas[dataSel] = true;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (!r || !r.grupos || !r.grupos.length) return;
+        if (dataCartaoAtual() !== dataSel) return; // trocou de data no meio
+        if (temDemandasDaData_(dataSel)) return;   // usuário já mexeu
+        aplicarCartaoSalvo_(r);
+      })
+      .withFailureHandler(function () {
+        delete datasCartaoConsultadas[dataSel]; // pode tentar de novo
+      })
+      .getCartaoParaEdicao(TOKEN, dataSel, gp());
+  }
+  function aplicarCartaoSalvo_(r) {
+    var dataSel = r.data;
+    var minIni = null, maxFim = null;
+    r.grupos.forEach(function (g) {
+      (g.itens || []).forEach(function (it) {
+        selecionadasCartao.push(demandaDeItemCartaoSalvo_(g, it, dataSel));
+        if (it.inicio) {
+          var mi = minDe_(it.inicio);
+          if (minIni === null || mi < minIni) minIni = mi;
+        }
+        if (it.fim) {
+          var mf = minDe_(it.fim);
+          if (maxFim === null || mf > maxFim) maxFim = mf;
+        }
+      });
+    });
+    // Turno: o salvo não guarda o turno em si; restaura pelo alcance
+    // dos itens (menor início, maior fim entre as equipes).
+    if (minIni !== null) document.getElementById('cInicio').value = hhmmDe_(minIni);
+    if (maxFim !== null) document.getElementById('cFim').value = hhmmDe_(maxFim);
+    // Comandante: com um grupo só, seleciona o dele no formulário
+    // (cada demanda guarda o próprio comandante, então o
+    // agrupamento ao gerar não muda). Com vários grupos, o select
+    // fica como está.
+    var sel = document.getElementById('cComandante');
+    if (sel && r.grupos.length === 1 && r.grupos[0].comandante) {
+      var cmd0 = r.grupos[0].comandante;
+      var existe = Array.prototype.some.call(sel.options, function (o) {
+        return o.value === cmd0;
+      });
+      if (existe) sel.value = cmd0;
+    }
+    // Orientações: as do grupo do comandante selecionado; sem elas,
+    // as do primeiro grupo que tiver.
+    var eqSel = equipeCartaoAtual();
+    var ori = '';
+    r.grupos.forEach(function (g) {
+      if (!ori && g.equipe === eqSel && g.orientacoes) ori = g.orientacoes;
+    });
+    if (!ori) {
+      r.grupos.forEach(function (g) {
+        if (!ori && g.orientacoes) ori = g.orientacoes;
+      });
+    }
+    var ta = document.getElementById('cOrientacoes');
+    if (ta) { seqOrientacoesCartao++; ta.value = ori; }
+    datasCartaoCarregadas[dataSel] = true;
+    desenharSelecionadasCartao();
+    mostrarAvisoCartaoSalvo();
   }
   document.getElementById('btnOrientAgenda').addEventListener('click', function () {
     var msg = document.getElementById('msgOrient');
@@ -1256,8 +1420,15 @@
         return;
       }
       var c = grupos[idx];
+      // Matrícula do comandante do grupo: vínculo do cartão com a
+      // equipe no app (a API grava em CMTE_MATRICULA dos itens).
+      var cmteMat = matriculaPorNomeComandante(c);
+      if (!cmteMat && c === comandanteCartao()) {
+        cmteMat = comandanteMatriculaCartao();
+      }
       var p = {
         data: dataSel, gp: gp(), equipe: c ? 'Comandante: ' + c : '',
+        cmteMatricula: cmteMat,
         tipo: 'ORDINARIA',
         orientacoes: (document.getElementById('cOrientacoes') || {}).value || '',
         inicio: document.getElementById('cInicio').value,
