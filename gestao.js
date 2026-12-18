@@ -966,6 +966,7 @@
     div.innerHTML = '';
     if (!selecionadasCartao.length) {
       div.innerHTML = '<p class="sub">Nenhuma demanda adicionada. Busque pelo protocolo/código acima ou adicione pelo mapa/agenda.</p>';
+      atualizarBarraLoteCartao();
       return;
     }
     var dataSel = dataCartaoAtual();
@@ -976,7 +977,8 @@
       var el = document.createElement('div');
       el.className = 'demanda';
       sugerirHorarioCartao(d);
-      el.innerHTML = '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
+      el.innerHTML = '<input type="checkbox" class="c-sel" data-i="' + i + '"' + (d.selLote ? ' checked' : '') + '> ' +
+        '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
         (d.comandante ? '<br><span class="sub">Comandante: ' + esc(d.comandante) + '</span>' : '') +
         '<br>Das <input type="time" class="c-ini" data-i="' + i + '" value="' + (d.inicio || '') + '">' +
         ' às <input type="time" class="c-fim" data-i="' + i + '" value="' + (d.fim || '') + '">' +
@@ -997,6 +999,13 @@
       inp.addEventListener('input', function () { guardarHorariosCartao(); });
       inp.addEventListener('change', function () { guardarHorariosCartao(); });
     });
+    div.querySelectorAll('.c-sel').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        var i = Number(chk.getAttribute('data-i'));
+        if (selecionadasCartao[i]) selecionadasCartao[i].selLote = chk.checked;
+        atualizarBarraLoteCartao();
+      });
+    });
     div.querySelectorAll('.c-rem').forEach(function (b) {
       b.addEventListener('click', function () {
         guardarHorariosCartao();
@@ -1004,7 +1013,56 @@
         desenharSelecionadasCartao();
       });
     });
+    atualizarBarraLoteCartao();
   }
+  // Horário em lote: a barra (HTML estático junto da lista) só preenche
+  // os campos Das/às das demandas marcadas — payload e texto do SIDS
+  // não mudam; a marca fica em d.selLote, fora do payload do gerarCartao.
+  function atualizarBarraLoteCartao() {
+    var bar = document.getElementById('cLoteBar');
+    if (!bar) return;
+    var dataSel = dataCartaoAtual();
+    var visiveis = 0, marcadas = 0;
+    selecionadasCartao.forEach(function (d) {
+      if (d.data && dataSel && d.data !== dataSel) return;
+      visiveis++;
+      if (d.selLote) marcadas++;
+    });
+    bar.style.display = visiveis ? '' : 'none';
+    document.getElementById('cLoteContador').textContent =
+      visiveis ? (marcadas + ' de ' + visiveis + ' selecionada(s)') : '';
+    document.getElementById('cLoteTodas').checked = visiveis > 0 && marcadas === visiveis;
+  }
+  function aplicarLoteCartao() {
+    var erro = document.getElementById('erroLote');
+    erro.textContent = '';
+    guardarHorariosCartao();
+    var dataSel = dataCartaoAtual();
+    var marcadas = selecionadasCartao.filter(function (d) {
+      return d.selLote && !(d.data && dataSel && d.data !== dataSel);
+    });
+    if (!marcadas.length) { erro.textContent = 'Marque pelo menos uma demanda.'; return; }
+    var ini = document.getElementById('cLoteIni').value;
+    var fim = document.getElementById('cLoteFim').value;
+    if (!ini || !fim) { erro.textContent = 'Informe o horário inicial e o final para aplicar.'; return; }
+    if (minDe_(fim) <= minDe_(ini)) { erro.textContent = 'O horário final precisa ser depois do inicial.'; return; }
+    marcadas.forEach(function (d) {
+      d.inicio = ini;
+      d.fim = fim;
+      d.minutos = Math.max(15, minDe_(fim) - minDe_(ini));
+    });
+    desenharSelecionadasCartao();
+  }
+  document.getElementById('cLoteTodas').addEventListener('change', function () {
+    var marcar = this.checked;
+    var dataSel = dataCartaoAtual();
+    selecionadasCartao.forEach(function (d) {
+      if (d.data && dataSel && d.data !== dataSel) return;
+      d.selLote = marcar;
+    });
+    desenharSelecionadasCartao();
+  });
+  document.getElementById('btnAplicarLote').addEventListener('click', aplicarLoteCartao);
   document.getElementById('btnBuscarDemanda').addEventListener('click', function () {
     var termo = document.getElementById('cBuscaProtocolo').value.trim();
     var msg = document.getElementById('msgBuscaDemanda');

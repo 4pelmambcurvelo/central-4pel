@@ -1012,6 +1012,13 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <div class="msg" id="msgBuscaDemanda"></div>
       <div id="cResultadosBusca"></div>
       <label>Demandas do cartão</label>
+      <div id="cLoteBar" style="display:none; margin:4px 0 8px;">
+        <label style="display:inline-block; font-weight:normal; margin:0 10px 4px 0;"><input type="checkbox" id="cLoteTodas"> Marcar todas</label>
+        <span class="sub" id="cLoteContador"></span><br>
+        Das <input type="time" id="cLoteIni"> às <input type="time" id="cLoteFim">
+        <button class="btn sec" id="btnAplicarLote" style="padding:4px 10px; margin-top:0;">Aplicar às selecionadas</button>
+        <div class="erro" id="erroLote"></div>
+      </div>
       <div id="cDemandas"></div>
       <div class="editor">
         <h3>Demanda manual</h3>
@@ -1286,7 +1293,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
 <script src="mapa.js?v=39"></script>
-<script src="gestao.js?v=19"></script>
+<script src="gestao.js?v=20"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
 <script src="agenda.js?v=6"></script>
