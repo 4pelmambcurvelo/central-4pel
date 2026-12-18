@@ -917,9 +917,38 @@
       var i = Number(inp.getAttribute('data-i'));
       if (selecionadasCartao[i]) selecionadasCartao[i].fim = inp.value;
     });
+    document.querySelectorAll('.c-y').forEach(function (inp) {
+      var i = Number(inp.getAttribute('data-i'));
+      if (selecionadasCartao[i]) selecionadasCartao[i].yTexto = inp.value;
+    });
     selecionadasCartao.forEach(function (d) {
       if (d.inicio && d.fim) d.minutos = Math.max(15, minDe_(d.fim) - minDe_(d.inicio));
     });
+  }
+  // Etapa 2 do app de campo: o campo Y continua texto livre (só MC) e
+  // continua compondo o texto pro SIDS do mesmo jeito. Além disso, o
+  // digitado viaja estruturado no payload (natureza normalizada pra
+  // lista oficial + qtd, padrão 1; "12.001 x2" = Y12001 ×2), pra API
+  // gravar na CARTOES_ITENS e o app exibir a operação do cartão.
+  function estruturarY_(yTexto) {
+    var s = String(yTexto || '').trim();
+    if (!s) return { natureza: '', qtd: '' };
+    var qtd = 1;
+    var mq = s.match(/[x×]\s*(\d+)\s*$/i);
+    if (mq) { qtd = Math.max(1, parseInt(mq[1], 10) || 1); s = s.slice(0, mq.index).trim(); }
+    var limpo = s.toUpperCase().replace(/\s+/g, '');
+    var m = limpo.match(/^([YA])?(\d{2})\.?(\d{3})$/);
+    var natureza = limpo;
+    if (m) {
+      var prefixo = m[1] || 'Y';
+      var semPonto = prefixo + m[2] + m[3];
+      var comPonto = prefixo + m[2] + '.' + m[3];
+      var oficiais = ['Y02002', 'Y11001', 'Y12001', 'Y12012', 'Y12013',
+        'Y07.001', 'Y07.002', 'Y07.014', 'A19.000'];
+      natureza = oficiais.indexOf(semPonto) >= 0 ? semPonto
+        : (oficiais.indexOf(comPonto) >= 0 ? comPonto : limpo);
+    }
+    return { natureza: natureza, qtd: qtd };
   }
   function sugerirHorarioCartao(d) {
     if (d.inicio && d.fim) return;
@@ -951,7 +980,7 @@
         (d.comandante ? '<br><span class="sub">Comandante: ' + esc(d.comandante) + '</span>' : '') +
         '<br>Das <input type="time" class="c-ini" data-i="' + i + '" value="' + (d.inicio || '') + '">' +
         ' às <input type="time" class="c-fim" data-i="' + i + '" value="' + (d.fim || '') + '">' +
-        (d.fonte === 'MC' ? ' Código Y: <input type="text" class="c-y" data-i="' + i + '" placeholder="12.001">' : '') +
+        (d.fonte === 'MC' ? ' Código Y: <input type="text" class="c-y" data-i="' + i + '" placeholder="12.001" value="' + esc(d.yTexto || '') + '">' : '') +
         ' <button class="btn sec c-rem" data-i="' + i + '" style="padding:4px 10px; margin-top:0;">Remover</button>';
       div.appendChild(el);
     });
@@ -1143,7 +1172,8 @@
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
-      demandas.push({ texto: texto, minutos: d.minutos || 60, inicio: d.inicio || '', fim: d.fim || '', fonte: d.fonte || '', codigo: d.codigo || '', comandante: d.comandante || comandanteCartao() });
+      var y = estruturarY_(yEl ? yEl.value : (d.yTexto || ''));
+      demandas.push({ texto: texto, minutos: d.minutos || 60, inicio: d.inicio || '', fim: d.fim || '', fonte: d.fonte || '', codigo: d.codigo || '', comandante: d.comandante || comandanteCartao(), natureza: y.natureza, qtd: y.qtd, municipio: d.municipio || '', endereco: d.endereco || '', lat: (d.lat === undefined ? '' : d.lat), lng: (d.lng === undefined ? '' : d.lng) });
     });
     if (!demandas.length) { erro.textContent = 'Adicione ao menos uma demanda ao cartão nesta data.'; return; }
     // Agrupa por comandante: cada equipe gera o seu cartão, sem misturar.
