@@ -1411,14 +1411,19 @@
     btn.textContent = 'Gerando...';
     var saidas = [];
     var estouros = [];
+    function finalizarGeracao() {
+      document.getElementById('cSaida').value = saidas.join('\n\n');
+      if (estouros.length) erro.textContent = 'Atenção: ' + estouros.join(' ');
+      btn.disabled = false;
+      btn.textContent = 'Gerar cartão programa';
+    }
+    function falharGeracao(msg) {
+      btn.disabled = false;
+      btn.textContent = 'Gerar cartão programa';
+      erro.textContent = msg;
+    }
     function proximo(idx) {
-      if (idx >= grupos.length) {
-        document.getElementById('cSaida').value = saidas.join('\n\n');
-        if (estouros.length) erro.textContent = 'Atenção: ' + estouros.join(' ');
-        btn.disabled = false;
-        btn.textContent = 'Gerar cartão programa';
-        return;
-      }
+      if (idx >= grupos.length) { finalizarGeracao(); return; }
       var c = grupos[idx];
       // Matrícula do comandante do grupo: vínculo do cartão com a
       // equipe no app (a API grava em CMTE_MATRICULA dos itens).
@@ -1426,8 +1431,9 @@
       if (!cmteMat && c === comandanteCartao()) {
         cmteMat = comandanteMatriculaCartao();
       }
+      var equipe = c ? 'Comandante: ' + c : '';
       var p = {
-        data: dataSel, gp: gp(), equipe: c ? 'Comandante: ' + c : '',
+        data: dataSel, gp: gp(), equipe: equipe,
         cmteMatricula: cmteMat,
         tipo: 'ORDINARIA',
         orientacoes: (document.getElementById('cOrientacoes') || {}).value || '',
@@ -1436,20 +1442,44 @@
         demandas: porCmd[c],
         deslocamento: null
       };
+      // O texto exibido vem SEMPRE do getTextoCartao (reconstruído do
+      // que ficou salvo na base): em cartão grande, a resposta do
+      // gerarCartao pode se perder na comunicação mesmo com tudo
+      // gravado — a recuperação mostra o texto certo em vez do erro
+      // falso de "falha de comunicação". O gerarCartao roda antes,
+      // como sempre; o que muda é só a origem do texto exibido.
+      function buscarTexto(erroGeracao) {
+        google.script.run
+          .withSuccessHandler(function (r) {
+            var cab = grupos.length > 1
+              ? '===== EQUIPE — ' + (c ? 'Comandante: ' + c : 'GERAL') + ' =====\n' : '';
+            saidas.push(cab + r.texto);
+            if (r.estourou) estouros.push('a equipe de ' + (c || 'geral') +
+              ' passa do fim do turno (terminaria às ' + r.fimCalculado + ').');
+            if (erroGeracao) {
+              p4Toast('Cartão salvo. O texto foi recuperado da base.', true);
+            }
+            proximo(idx + 1);
+          })
+          .withFailureHandler(function (e2) {
+            if (falhaAcesso(e2)) {
+              btn.disabled = false;
+              btn.textContent = 'Gerar cartão programa';
+              return;
+            }
+            falharGeracao(erroGeracao ? erroGeracao.message : e2.message);
+          })
+          .getTextoCartao(TOKEN, dataSel, gp(), equipe);
+      }
       google.script.run
-        .withSuccessHandler(function (r) {
-          var cab = grupos.length > 1
-            ? '===== EQUIPE — ' + (c ? 'Comandante: ' + c : 'GERAL') + ' =====\n' : '';
-          saidas.push(cab + r.texto);
-          if (r.estourou) estouros.push('a equipe de ' + (c || 'geral') +
-            ' passa do fim do turno (terminaria às ' + r.fimCalculado + ').');
-          proximo(idx + 1);
-        })
+        .withSuccessHandler(function () { buscarTexto(null); })
         .withFailureHandler(function (e) {
-          btn.disabled = false;
-          btn.textContent = 'Gerar cartão programa';
-          if (falhaAcesso(e)) return;
-          erro.textContent = e.message;
+          if (falhaAcesso(e)) {
+            btn.disabled = false;
+            btn.textContent = 'Gerar cartão programa';
+            return;
+          }
+          buscarTexto(e);
         })
         .gerarCartao(TOKEN, p);
     }
