@@ -885,6 +885,7 @@
   function prepararCartao() {
     montarComandanteCartao();
     carregarOperacoesCartao();
+    carregarOrientacoesCartao();
     if (pendentesDoMapa.length) {
       pendentesDoMapa.forEach(function (d) {
         var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
@@ -1034,6 +1035,10 @@
   document.getElementById('cData').addEventListener('change', function () {
     guardarHorariosCartao();
     desenharSelecionadasCartao();
+    carregarOrientacoesCartao();
+  });
+  document.getElementById('cComandante').addEventListener('change', function () {
+    carregarOrientacoesCartao();
   });
   function carregarOperacoesCartao() {
     var sel = document.getElementById('cOperacaoSel');
@@ -1088,6 +1093,45 @@
       })
       .salvarOperacaoCartao(TOKEN, texto);
   });
+  function equipeCartaoAtual() {
+    var c = comandanteCartao();
+    return c ? 'Comandante: ' + c : '';
+  }
+  function carregarOrientacoesCartao() {
+    var ta = document.getElementById('cOrientacoes');
+    if (!ta) return;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && typeof r.orientacoes === 'string') ta.value = r.orientacoes;
+      })
+      .withFailureHandler(function () {})
+      .getOrientacoesCartao(TOKEN, dataCartaoAtual(), gp(), equipeCartaoAtual());
+  }
+  document.getElementById('btnOrientAgenda').addEventListener('click', function () {
+    var msg = document.getElementById('msgOrient');
+    var ta = document.getElementById('cOrientacoes');
+    var dataSel = dataCartaoAtual();
+    msg.textContent = 'Buscando a agenda do dia...';
+    google.script.run
+      .withSuccessHandler(function (lista) {
+        var itens = (lista || []).filter(function (it) {
+          return it.data === dataSel && it.status !== 'Concluído';
+        });
+        if (!itens.length) { msg.textContent = 'Nada pendente na agenda nesta data.'; return; }
+        var linhas = itens.map(function (it) {
+          return '• ' + (it.tipo ? it.tipo.toUpperCase() + ' — ' : '') +
+            String(it.titulo || '').toUpperCase() +
+            (it.descricao ? ': ' + it.descricao : '');
+        });
+        ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + linhas.join('\n');
+        msg.textContent = itens.length + ' item(ns) da agenda adicionados às orientações.';
+      })
+      .withFailureHandler(function (e) {
+        if (falhaAcesso(e)) return;
+        msg.textContent = 'Erro: ' + e.message;
+      })
+      .getAgenda(TOKEN);
+  });
   document.getElementById('btnGerarCartao').addEventListener('click', function () {
     var erro = document.getElementById('erroCartao');
     erro.textContent = '';
@@ -1127,6 +1171,7 @@
       var p = {
         data: dataSel, gp: gp(), equipe: c ? 'Comandante: ' + c : '',
         tipo: 'ORDINARIA',
+        orientacoes: (document.getElementById('cOrientacoes') || {}).value || '',
         inicio: document.getElementById('cInicio').value,
         fim: document.getElementById('cFim').value,
         demandas: porCmd[c],
