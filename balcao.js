@@ -123,6 +123,45 @@
     if (this.value) mostrarMapa(this.value);
   });
 
+  /* ------------- anexo opcional: PDF ou foto (JPG/PNG), até 10 MB ------------- */
+  var ANEXO_MAX = 10 * 1024 * 1024;
+  var anexoArquivo = null;
+
+  function checarAnexo() {
+    var campo = document.getElementById('anexo');
+    var arq = campo.files && campo.files[0];
+    anexoArquivo = null;
+    if (!arq) return '';
+    if (!/\.(pdf|jpe?g|png)$/i.test(arq.name)) return 'Envie um arquivo PDF ou foto (JPG/PNG).';
+    if (arq.size > ANEXO_MAX) return 'Arquivo maior que 10 MB. Envie um arquivo menor.';
+    anexoArquivo = arq;
+    return '';
+  }
+
+  document.getElementById('anexo').addEventListener('change', function () {
+    var erroAnexo = checarAnexo();
+    document.getElementById('anexoNome').textContent =
+      erroAnexo || (anexoArquivo ? 'Arquivo: ' + anexoArquivo.name : '');
+  });
+
+  function registrarOk(r) {
+    document.getElementById('formulario').style.display = 'none';
+    document.getElementById('protocolo').textContent = r.protocolo;
+    document.getElementById('gpDestino').textContent =
+      'Encaminhada ao GP de ' + r.gp + '.';
+    var link = document.getElementById('linkPdf');
+    if (r.pdfUrl) { link.href = r.pdfUrl; link.style.display = 'block'; }
+    else { link.style.display = 'none'; }
+    document.getElementById('comprovante').style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  function registrarErro(btn, erro, e) {
+    btn.disabled = false;
+    btn.textContent = 'Gerar denúncia';
+    erro.textContent = 'Erro ao registrar: ' + e.message;
+  }
+
   document.getElementById('btnEnviar').addEventListener('click', function () {
     var erro = document.getElementById('erro');
     erro.textContent = '';
@@ -142,32 +181,53 @@
     if (!dados.assunto) { erro.textContent = 'Selecione o assunto.'; return; }
     if (!dados.endereco) { erro.textContent = 'Informe o endereço ou o local do fato.'; return; }
     if (dados.sintese.length < 10) { erro.textContent = 'Descreva os fatos (síntese).'; return; }
+    var erroAnexo = checarAnexo();
+    if (erroAnexo) { erro.textContent = erroAnexo; return; }
 
     var btn = document.getElementById('btnEnviar');
     btn.disabled = true;
     btn.textContent = 'Registrando...';
-    google.script.run
-      .withSuccessHandler(function (r) {
-        document.getElementById('formulario').style.display = 'none';
-        document.getElementById('protocolo').textContent = r.protocolo;
-        document.getElementById('gpDestino').textContent =
-          'Encaminhada ao GP de ' + r.gp + '.';
-        var link = document.getElementById('linkPdf');
-        if (r.pdfUrl) { link.href = r.pdfUrl; link.style.display = 'block'; }
-        else { link.style.display = 'none'; }
-        document.getElementById('comprovante').style.display = 'block';
-        window.scrollTo(0, 0);
-      })
-      .withFailureHandler(function (e) {
-        btn.disabled = false;
-        btn.textContent = 'Gerar denúncia';
-        erro.textContent = 'Erro ao registrar: ' + e.message;
-      })
-      .registrarDenuncia(dados);
+    if (!anexoArquivo) {
+      // Sem anexo: fluxo de sempre (JSONP pelo shim).
+      google.script.run
+        .withSuccessHandler(registrarOk)
+        .withFailureHandler(function (e) { registrarErro(btn, erro, e); })
+        .registrarDenuncia(dados);
+      return;
+    }
+    // Com anexo: POST com o arquivo em base64 (JSONP não carrega arquivo).
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var base64 = String(leitor.result || '').split(',')[1] || '';
+      var mime = anexoArquivo.type;
+      if (!mime) {
+        mime = /\.pdf$/i.test(anexoArquivo.name) ? 'application/pdf'
+          : /\.png$/i.test(anexoArquivo.name) ? 'image/png' : 'image/jpeg';
+      }
+      dados.anexo = { nome: anexoArquivo.name, mime: mime, base64: base64 };
+      fetch(P4_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ fn: 'registrarDenuncia', dados: dados })
+      }).then(function (r) { return r.json(); })
+        .then(function (resp) {
+          if (resp && resp.ok && resp.result) registrarOk(resp.result);
+          else registrarErro(btn, erro, new Error((resp && resp.error) || 'resposta inesperada do servidor.'));
+        })
+        .catch(function () {
+          registrarErro(btn, erro, new Error('falha de comunicação com o servidor.'));
+        });
+    };
+    leitor.onerror = function () {
+      registrarErro(btn, erro, new Error('não foi possível ler o arquivo anexo.'));
+    };
+    leitor.readAsDataURL(anexoArquivo);
   });
 
   document.getElementById('btnOutra').addEventListener('click', function () {
     document.getElementById('formulario').querySelectorAll('input, select, textarea').forEach(function (c) { c.value = ''; });
+        anexoArquivo = null;
+        document.getElementById('anexoNome').textContent = '';
         document.getElementById('comprovante').style.display = 'none';
         document.getElementById('formulario').style.display = 'block';
         document.getElementById('coords').textContent = '';

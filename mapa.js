@@ -1230,6 +1230,7 @@
     else if (origem === 'ENDERECO') h += '<i>Local pelo endereço informado (aproximado).</i><br>';
     else if (origem === 'MANUAL') h += '<i>Local definido manualmente no mapa.</i><br>';
     if (b.pdf) h += '<a href="' + esc(b.pdf) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a><br>';
+    if (b.anexo) h += '<a href="' + esc(b.anexo) + '" target="_blank" rel="noopener">Ver anexo</a><br>';
     if (lat !== null && lng !== null) {
       h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
         '" target="_blank" rel="noopener">Traçar rota até o local</a><br>';
@@ -1412,6 +1413,11 @@
       a.href = b.pdf; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF';
       acoes.appendChild(a);
     }
+    if (b.anexo) {
+      var aAnx = document.createElement('a');
+      aAnx.href = b.anexo; aAnx.target = '_blank'; aAnx.rel = 'noopener'; aAnx.textContent = 'Ver anexo';
+      acoes.appendChild(aAnx);
+    }
     var btnR = document.createElement('button');
     btnR.textContent = 'Responder / ver atendimento';
     btnR.addEventListener('click', function () { abrirRespostaBalcao(b.protocolo); });
@@ -1558,7 +1564,8 @@
     document.getElementById('rbResumo').innerHTML =
       '<b>' + esc(b.assunto) + '</b> — ' + esc(b.municipio) + ' · GP ' + esc(b.gp) + '<br>' +
       esc(b.endereco) + '<br>' + esc(b.sintese) + '<br><b>Status:</b> ' + esc(b.status || 'Recebida') +
-      (b.pdf ? '<br><a href="' + esc(b.pdf) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a>' : '');
+      (b.pdf ? '<br><a href="' + esc(b.pdf) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a>' : '') +
+      (b.anexo ? '<br><a href="' + esc(b.anexo) + '" target="_blank" rel="noopener">Ver anexo</a>' : '');
     document.getElementById('rbData').value = b.dataAtendimento ? dataISO_(String(b.dataAtendimento).substring(0, 10)) : '';
     document.getElementById('rbResultado').value = b.resultado || '';
     document.getElementById('rbReds').value = b.reds || '';
