@@ -1418,17 +1418,11 @@
     if (datasCartaoCarregadas[dataSel]) { mostrarAvisoCartaoSalvo(); return; }
     esconderAvisoCartaoSalvo();
     if (datasCartaoConsultadas[dataSel]) return;
-    // Trabalho em andamento nesta data não é sobrescrito.
-    if (temDemandasDaData_(dataSel)) {
-      datasCartaoConsultadas[dataSel] = true;
-      return;
-    }
     datasCartaoConsultadas[dataSel] = true;
     google.script.run
       .withSuccessHandler(function (r) {
         if (!r || !r.grupos || !r.grupos.length) return;
         if (dataCartaoAtual() !== dataSel) return; // trocou de data no meio
-        if (temDemandasDaData_(dataSel)) return;   // usuário já mexeu
         aplicarCartaoSalvo_(r);
       })
       .withFailureHandler(function () {
@@ -1441,7 +1435,16 @@
     gruposSalvosCartao = r.grupos || [];
     r.grupos.forEach(function (g) {
       (g.itens || []).forEach(function (it) {
-        selecionadasCartao.push(demandaDeItemCartaoSalvo_(g, it, dataSel));
+        var nova = demandaDeItemCartaoSalvo_(g, it, dataSel);
+        // Mescla com o trabalho em andamento: o que já está na lista
+        // (mesma fonte+código+data; manual compara também o texto)
+        // não duplica — o restante do salvo entra normalmente.
+        var ja = selecionadasCartao.some(function (x) {
+          if (x.fonte !== nova.fonte || (x.data || '') !== (nova.data || '')) return false;
+          return nova.codigo ? x.codigo === nova.codigo
+            : (x.codigo === nova.codigo && x.texto === nova.texto);
+        });
+        if (!ja) selecionadasCartao.push(nova);
       });
     });
     // Comandante: com um grupo só, seleciona o dele no formulário
