@@ -1309,6 +1309,13 @@
       itens.filter(function (b) { return balcaoSemLocal_(b) && b.status !== 'Atendida'; }).forEach(function (b) {
         var sd = SEDES[b.gp];
         if (!sd) return;
+        registrarCartaoMapa('BALCAO:' + b.protocolo, {
+          fonte: 'BALCÃO', codigo: b.protocolo, gp: b.gp || '', municipio: b.municipio || '',
+          endereco: b.endereco || '', assunto: b.assunto || '',
+          texto: 'ATENDER DENUNCIA DE BALCÃO ' + b.protocolo + ' (' + String(b.assunto || '').toUpperCase() + '), ' +
+            (b.endereco || '') + ' - ' + String(b.municipio || '').toUpperCase(),
+          minutos: 60
+        });
         var m = marcadorArrastavel_(b, sd[0], sd[1], 'BALCAO', b.protocolo, htmlPopupBalcao(b, sd[0], sd[1], 'SEDE'));
         m._demanda = { tipo: 'BALCAO', chave: b.protocolo, gp: b.gp };
         m.addTo(camadaBalcao);
@@ -1721,6 +1728,12 @@
         if (o.status === 'Concluído') return;
         var sd = SEDES[o.gp];
         if (!sd) return;
+        registrarCartaoMapa('OFICIO:' + o.linha, {
+          fonte: 'OFÍCIO', codigo: o.numero, gp: o.gp || '', municipio: '', endereco: o.endereco || '', assunto: o.orgao || '',
+          texto: 'ATENDER OFÍCIO ' + (o.orgao || '') + ' Nº ' + o.numero +
+            (o.endereco ? ' - ' + o.endereco : '') + ' - GP ' + String(o.gp || '').toUpperCase(),
+          minutos: 60
+        });
         var m = marcadorArrastavel_(o, sd[0], sd[1], 'OFICIO', String(o.linha), htmlPopupOficio(o, sd[0], sd[1], true));
         m._demanda = { tipo: 'OFICIO', chave: String(o.linha), gp: o.gp };
         m.addTo(camadaMpPj);
@@ -1863,6 +1876,14 @@
         if (d.status === 'FINALIZADA') return;
         var sd = SEDES[d.gp];
         if (!sd) return;
+        registrarCartaoMapa(d.tipo + ':' + d.codigo, {
+          fonte: d.tipo, codigo: d.codigo, gp: d.gp || '', municipio: d.municipio || '',
+          endereco: d.endereco || '', assunto: d.natureza || '',
+          pdfId: d.pdfId || '', pdfUrl: d.pdfUrl || '',
+          texto: 'ATENDER DENUNCIA ' + d.tipo + ' ' + d.codigo + ', ' +
+            (d.endereco ? d.endereco + ' - ' : '') + String(d.municipio || '').toUpperCase(),
+          minutos: 60
+        });
         var m = marcadorArrastavel_(d, sd[0], sd[1], d.tipo, d.codigo, htmlPopupDenDdu(d, null, null));
         m._demanda = { tipo: d.tipo, chave: d.codigo, gp: d.gp };
         m.addTo(camadaDenDdu);
