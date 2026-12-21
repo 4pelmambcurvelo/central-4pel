@@ -1781,6 +1781,18 @@
       .withFailureHandler(function (erro) { falhaAcesso(erro); })
       .getDenDduMapa(TOKEN, '');
   }
+  function pdfIdDenDdu_(d) {
+    var id = String((d && d.pdfId) || '').trim();
+    if (!id && d && d.pdfUrl) {
+      var m = String(d.pdfUrl).match(/\/file\/d\/([^/?#]+)/);
+      if (m) id = m[1];
+    }
+    return id;
+  }
+  function urlDownloadPdfDenDdu_(d) {
+    var id = pdfIdDenDdu_(d);
+    return id ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id) : '';
+  }
   function htmlPopupDenDdu(d, lat, lng) {
     var chave = d.tipo + ':' + d.codigo;
     var fin = d.status === 'FINALIZADA';
@@ -1798,7 +1810,11 @@
     if (d.relato) h += '<b>Relato:</b> ' + esc(d.relato.length > 220 ? d.relato.slice(0, 220) + '…' : d.relato) + '<br>';
     if (d.dataCadastro) h += '<b>Cadastro:</b> ' + esc(d.dataCadastro) + '<br>';
     if (d.alertas) h += '<span style="color:#B3261E"><b>⚠ Importação:</b> ' + esc(d.alertas) + '</span><br>';
-    if (d.pdfUrl) h += '<a href="' + esc(d.pdfUrl) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a><br>';
+    var pdfId = pdfIdDenDdu_(d);
+    var pdfUrl = d.pdfUrl || (pdfId ? 'https://drive.google.com/file/d/' + encodeURIComponent(pdfId) + '/view' : '');
+    if (pdfUrl) h += '<a href="' + esc(pdfUrl) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a><br>';
+    var urlDownloadPdf = urlDownloadPdfDenDdu_(d);
+    if (urlDownloadPdf) h += '<a href="' + esc(urlDownloadPdf) + '" target="_blank" rel="noopener">Baixar PDF</a><br>';
     if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
       h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
         '" target="_blank" rel="noopener">Traçar rota até o local</a><br>';
@@ -1868,6 +1884,7 @@
         registrarCartaoMapa(chave, {
           fonte: d.tipo, codigo: d.codigo, gp: d.gp || '', municipio: d.municipio || '',
           endereco: d.endereco || '', assunto: d.natureza || '',
+          pdfId: d.pdfId || '', pdfUrl: d.pdfUrl || '',
           texto: 'ATENDER DENUNCIA ' + d.tipo + ' ' + d.codigo + ', ' +
             (d.endereco ? d.endereco + ' - ' : '') + String(d.municipio || '').toUpperCase(),
           minutos: 60

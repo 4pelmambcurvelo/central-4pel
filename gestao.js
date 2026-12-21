@@ -40,6 +40,15 @@
     var p = br.split('/');
     return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : '';
   }
+  function urlDownloadPdfDenDdu_(d) {
+    if (!d || (d.fonte !== 'DEN' && d.fonte !== 'DDU')) return '';
+    var id = String(d.pdfId || '').trim();
+    if (!id && d.pdfUrl) {
+      var m = String(d.pdfUrl).match(/\/file\/d\/([^/?#]+)/);
+      if (m) id = m[1];
+    }
+    return id ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id) : '';
+  }
 
   /* ---------------- login ---------------- */
 
@@ -1019,9 +1028,11 @@
       var el = document.createElement('div');
       el.className = 'demanda';
       sugerirHorarioCartao(d);
+      var urlPdfItem = urlDownloadPdfDenDdu_(d);
       el.innerHTML = '<input type="checkbox" class="c-sel" data-i="' + i + '"' + (d.selLote ? ' checked' : '') + '> ' +
         '<b>' + esc(d.fonte) + (d.codigo ? ' ' + esc(d.codigo) : '') + '</b> — ' + esc(d.texto) +
         (d.comandante ? '<br><span class="sub">Comandante: ' + esc(d.comandante) + '</span>' : '') +
+        (urlPdfItem ? '<br><a href="' + esc(urlPdfItem) + '" target="_blank" rel="noopener">Baixar PDF</a>' : '') +
         '<br>Das <input type="time" class="c-ini" data-i="' + i + '" value="' + (d.inicio || '') + '">' +
         ' às <input type="time" class="c-fim" data-i="' + i + '" value="' + (d.fim || '') + '">' +
         (d.fonte === 'MC' ? ' Código Y: <input type="text" class="c-y" data-i="' + i + '" placeholder="12.001" value="' + esc(d.yTexto || '') + '">' : '') +
@@ -1155,6 +1166,17 @@
           var el = document.createElement('div');
           el.className = 'demanda';
           el.innerHTML = '<b>' + esc(d.fonte) + ' ' + esc(d.codigo) + '</b> — ' + esc(d.texto) + '<br>';
+          var urlPdfBusca = urlDownloadPdfDenDdu_(d);
+          if (urlPdfBusca) {
+            var aPdf = document.createElement('a');
+            aPdf.href = urlPdfBusca;
+            aPdf.target = '_blank';
+            aPdf.rel = 'noopener';
+            aPdf.textContent = 'Baixar PDF';
+            aPdf.addEventListener('click', function (ev) { ev.stopPropagation(); });
+            el.appendChild(aPdf);
+            el.appendChild(document.createElement('br'));
+          }
           var b = document.createElement('button');
           b.className = 'btn sec';
           b.style.padding = '4px 10px';
@@ -1335,6 +1357,7 @@
         ? Math.max(15, minDe_(it.fim) - minDe_(it.inicio)) : 60,
       yTexto: yTexto,
       comandante: g.comandante || '',
+      pdfId: it.pdfId || '', pdfUrl: it.pdfUrl || '',
       municipio: it.municipio || '', endereco: it.endereco || '',
       lat: (it.lat === null || it.lat === undefined) ? '' : it.lat,
       lng: (it.lng === null || it.lng === undefined) ? '' : it.lng
