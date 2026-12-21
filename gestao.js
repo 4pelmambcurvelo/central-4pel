@@ -916,7 +916,7 @@
     if (pendentesDoMapa.length) {
       pendentesDoMapa.forEach(function (d) {
         var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
-        if (!ja) { selecionadasCartao.push(d); sugerirHorarioCartao(d); }
+        if (!ja) { d.comandante = comandanteCartao() || d.comandante || ''; selecionadasCartao.push(d); sugerirHorarioCartao(d); }
       });
       pendentesDoMapa = [];
     }
@@ -978,12 +978,25 @@
     }
     return { natureza: natureza, qtd: qtd };
   }
+  // Edição de UMA equipe por vez (v58): a lista selecionadasCartao é
+  // compartilhada por data, mas cada demanda guarda o comandante da
+  // equipe dela (carimbado na inclusão ou no write-back do Gerar).
+  // A tela de edição mostra/gera só as demandas da equipe selecionada
+  // no select de comandante; demanda sem carimbo aparece em qualquer
+  // equipe (ainda não foi atribuída a nenhuma).
+  function daEquipeSelecionada_(d) {
+    var dataSel = dataCartaoAtual();
+    if (d.data && dataSel && d.data !== dataSel) return false;
+    var cmd = comandanteCartao();
+    return !d.comandante || !cmd || d.comandante === cmd;
+  }
   function sugerirHorarioCartao(d) {
     if (d.inicio && d.fim) return;
     var dataSel = dataCartaoAtual();
     var base = document.getElementById('cInicio').value || '07:00';
     selecionadasCartao.forEach(function (x) {
-      if (x !== d && (!x.data || !dataSel || x.data === dataSel) && x.fim) base = x.fim;
+      if (x !== d && (!x.data || !dataSel || x.data === dataSel) && x.fim &&
+          (!x.comandante || !d.comandante || x.comandante === d.comandante)) base = x.fim;
     });
     d.inicio = base;
     d.fim = hhmmDe_(minDe_(base) + 60);
@@ -998,9 +1011,10 @@
       return;
     }
     var dataSel = dataCartaoAtual();
-    var visiveis = 0, outrosDias = 0;
+    var visiveis = 0, outrosDias = 0, outrasEquipes = 0;
     selecionadasCartao.forEach(function (d, i) {
       if (d.data && dataSel && d.data !== dataSel) { outrosDias++; return; }
+      if (!daEquipeSelecionada_(d)) { outrasEquipes++; return; }
       visiveis++;
       var el = document.createElement('div');
       el.className = 'demanda';
@@ -1022,6 +1036,12 @@
       nota.className = 'sub';
       nota.textContent = 'Há ' + outrosDias + ' demanda(s) marcada(s) para outro(s) dia(s) — troque a Data do cartão para vê-las.';
       div.appendChild(nota);
+    }
+    if (outrasEquipes) {
+      var notaEq = document.createElement('p');
+      notaEq.className = 'sub';
+      notaEq.textContent = outrasEquipes + ' demanda(s) são de outra equipe neste dia — troque o Comandante para vê-las.';
+      div.appendChild(notaEq);
     }
     div.querySelectorAll('.c-ini, .c-fim').forEach(function (inp) {
       inp.addEventListener('input', function () { guardarHorariosCartao(); });
@@ -1052,7 +1072,7 @@
     var dataSel = dataCartaoAtual();
     var visiveis = 0, marcadas = 0;
     selecionadasCartao.forEach(function (d) {
-      if (d.data && dataSel && d.data !== dataSel) return;
+      if (!daEquipeSelecionada_(d)) return;
       visiveis++;
       if (d.selLote) marcadas++;
     });
@@ -1067,7 +1087,7 @@
     guardarHorariosCartao();
     var dataSel = dataCartaoAtual();
     var marcadas = selecionadasCartao.filter(function (d) {
-      return d.selLote && !(d.data && dataSel && d.data !== dataSel);
+      return d.selLote && daEquipeSelecionada_(d);
     });
     if (!marcadas.length) { erro.textContent = 'Marque pelo menos uma demanda.'; return; }
     var ini = document.getElementById('cLoteIni').value;
@@ -1083,9 +1103,8 @@
   }
   document.getElementById('cLoteTodas').addEventListener('change', function () {
     var marcar = this.checked;
-    var dataSel = dataCartaoAtual();
     selecionadasCartao.forEach(function (d) {
-      if (d.data && dataSel && d.data !== dataSel) return;
+      if (!daEquipeSelecionada_(d)) return;
       d.selLote = marcar;
     });
     desenharSelecionadasCartao();
@@ -1119,6 +1138,7 @@
             d.data = dataCartaoAtual();
             var ja = selecionadasCartao.some(function (x) { return x.fonte === d.fonte && x.codigo === d.codigo && (x.data || '') === (d.data || ''); });
             if (ja) { msg.textContent = 'Essa demanda já está no cartão desta data.'; return; }
+            d.comandante = comandanteCartao() || d.comandante || '';
             selecionadasCartao.push(d);
             sugerirHorarioCartao(d);
             desenharSelecionadasCartao();
@@ -1140,7 +1160,8 @@
     guardarHorariosCartao();
     var nova = {
       fonte: 'MANUAL', codigo: '', municipio: '', endereco: '', assunto: '',
-      data: dataCartaoAtual(), texto: texto.toUpperCase()
+      data: dataCartaoAtual(), texto: texto.toUpperCase(),
+      comandante: comandanteCartao() || ''
     };
     selecionadasCartao.push(nova);
     sugerirHorarioCartao(nova);
@@ -1155,6 +1176,8 @@
   });
   document.getElementById('cComandante').addEventListener('change', function () {
     carregarOrientacoesCartao();
+    desenharSelecionadasCartao();
+    restaurarContextoEquipeCartao_();
   });
   function carregarOperacoesCartao() {
     var sel = document.getElementById('cOperacaoSel');
@@ -1185,7 +1208,8 @@
     guardarHorariosCartao();
     var nova = {
       fonte: 'OPERAÇÃO', codigo: '', municipio: '', endereco: '', assunto: '',
-      data: dataCartaoAtual(), texto: sel.value.toUpperCase()
+      data: dataCartaoAtual(), texto: sel.value.toUpperCase(),
+      comandante: comandanteCartao() || ''
     };
     selecionadasCartao.push(nova);
     sugerirHorarioCartao(nova);
@@ -1240,6 +1264,11 @@
      nesta data (vindas do mapa, da busca ou digitadas à mão). */
   var datasCartaoConsultadas = {};
   var datasCartaoCarregadas = {};
+  // Grupos salvos da data (de getCartaoParaEdicao, em aplicarCartaoSalvo_)
+  // e a procedência do texto exibido no cSaida: servem pra trocar de
+  // comandante mostrar o contexto (turno + texto) da equipe escolhida.
+  var gruposSalvosCartao = [];
+  var saidaEquipe = '';
   function mostrarAvisoCartaoSalvo() {
     var a = document.getElementById('avisoCartaoSalvo');
     if (a) a.style.display = '';
@@ -1284,6 +1313,55 @@
       lng: (it.lng === null || it.lng === undefined) ? '' : it.lng
     };
   }
+  // Contexto da equipe selecionada (v58): turno pelo alcance dos
+  // itens do grupo SALVO dessa equipe e o texto do cartão (cSaida)
+  // buscado do salvo dela (getTextoCartao). Sem grupo salvo pra
+  // equipe, o turno fica como está e o cSaida só é limpo se o texto
+  // exibido for de outra equipe (saidaEquipe marca a procedência).
+  function restaurarContextoEquipeCartao_() {
+    var dataSel = dataCartaoAtual();
+    var eq = equipeCartaoAtual();
+    var saida = document.getElementById('cSaida');
+    var grupo = null;
+    gruposSalvosCartao.forEach(function (g) {
+      if (!grupo && g.equipe === eq) grupo = g;
+    });
+    if (!grupo) {
+      if (saida && saidaEquipe && saidaEquipe !== eq) {
+        saida.value = '';
+        saidaEquipe = '';
+      }
+      return;
+    }
+    var minIni = null, maxFim = null;
+    (grupo.itens || []).forEach(function (it) {
+      if (it.inicio) {
+        var mi = minDe_(it.inicio);
+        if (minIni === null || mi < minIni) minIni = mi;
+      }
+      if (it.fim) {
+        var mf = minDe_(it.fim);
+        if (maxFim === null || mf > maxFim) maxFim = mf;
+      }
+    });
+    if (minIni !== null) document.getElementById('cInicio').value = hhmmDe_(minIni);
+    if (maxFim !== null) document.getElementById('cFim').value = hhmmDe_(maxFim);
+    if (!eq || !saida) return;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (equipeCartaoAtual() !== eq) return; // trocou de novo no meio
+        if (dataCartaoAtual() !== dataSel) return;
+        saida.value = (r && r.texto) || '';
+        saidaEquipe = eq;
+      })
+      .withFailureHandler(function () {
+        // CARTAO_NAO_ENCONTRADO ou falha de comunicação: não deixar
+        // na tela o texto de outra equipe.
+        if (equipeCartaoAtual() !== eq) return;
+        if (saidaEquipe !== eq) { saida.value = ''; saidaEquipe = ''; }
+      })
+      .getTextoCartao(TOKEN, dataSel, gp(), eq);
+  }
   function carregarCartaoSalvo() {
     var dataSel = dataCartaoAtual();
     if (!dataSel) return;
@@ -1310,24 +1388,12 @@
   }
   function aplicarCartaoSalvo_(r) {
     var dataSel = r.data;
-    var minIni = null, maxFim = null;
+    gruposSalvosCartao = r.grupos || [];
     r.grupos.forEach(function (g) {
       (g.itens || []).forEach(function (it) {
         selecionadasCartao.push(demandaDeItemCartaoSalvo_(g, it, dataSel));
-        if (it.inicio) {
-          var mi = minDe_(it.inicio);
-          if (minIni === null || mi < minIni) minIni = mi;
-        }
-        if (it.fim) {
-          var mf = minDe_(it.fim);
-          if (maxFim === null || mf > maxFim) maxFim = mf;
-        }
       });
     });
-    // Turno: o salvo não guarda o turno em si; restaura pelo alcance
-    // dos itens (menor início, maior fim entre as equipes).
-    if (minIni !== null) document.getElementById('cInicio').value = hhmmDe_(minIni);
-    if (maxFim !== null) document.getElementById('cFim').value = hhmmDe_(maxFim);
     // Comandante: com um grupo só, seleciona o dele no formulário
     // (cada demanda guarda o próprio comandante, então o
     // agrupamento ao gerar não muda). Com vários grupos, o select
@@ -1340,6 +1406,30 @@
       });
       if (existe) sel.value = cmd0;
     }
+    // Turno: o salvo não guarda o turno em si; restaura pelo alcance
+    // dos itens do grupo da equipe SELECIONADA (v58: edição de uma
+    // equipe por vez). Sem grupo casando com o select, cai no
+    // alcance de todos os grupos.
+    var eqSel0 = equipeCartaoAtual();
+    var grupoSel = null;
+    r.grupos.forEach(function (g) {
+      if (!grupoSel && g.equipe === eqSel0) grupoSel = g;
+    });
+    var minIni = null, maxFim = null;
+    (grupoSel ? [grupoSel] : r.grupos).forEach(function (g) {
+      (g.itens || []).forEach(function (it) {
+        if (it.inicio) {
+          var mi = minDe_(it.inicio);
+          if (minIni === null || mi < minIni) minIni = mi;
+        }
+        if (it.fim) {
+          var mf = minDe_(it.fim);
+          if (maxFim === null || mf > maxFim) maxFim = mf;
+        }
+      });
+    });
+    if (minIni !== null) document.getElementById('cInicio').value = hhmmDe_(minIni);
+    if (maxFim !== null) document.getElementById('cFim').value = hhmmDe_(maxFim);
     // Orientações: as do grupo do comandante selecionado; sem elas,
     // as do primeiro grupo que tiver.
     var eqSel = equipeCartaoAtual();
@@ -1357,6 +1447,8 @@
     datasCartaoCarregadas[dataSel] = true;
     desenharSelecionadasCartao();
     mostrarAvisoCartaoSalvo();
+    // Texto do cartão (cSaida) da equipe selecionada, vindo do salvo.
+    restaurarContextoEquipeCartao_();
   }
   document.getElementById('btnOrientAgenda').addEventListener('click', function () {
     var msg = document.getElementById('msgOrient');
@@ -1388,9 +1480,19 @@
     erro.textContent = '';
     guardarHorariosCartao();
     var dataSel = dataCartaoAtual();
+    if (!comandanteCartao()) { erro.textContent = 'Selecione o comandante da equipe.'; return; }
+    // v58: gera SÓ a equipe selecionada. Write-back antes do payload:
+    // demanda visível ainda sem carimbo recebe o comandante
+    // selecionado — é o que impede o recarimbo pra outra equipe num
+    // gerar futuro (a lista é compartilhada por data).
+    selecionadasCartao.forEach(function (d) {
+      if (daEquipeSelecionada_(d) && !d.comandante) {
+        d.comandante = comandanteCartao();
+      }
+    });
     var demandas = [];
     selecionadasCartao.forEach(function (d, i) {
-      if (d.data && dataSel && d.data !== dataSel) return;
+      if (!daEquipeSelecionada_(d)) return;
       var yEl = document.querySelector('.c-y[data-i="' + i + '"]');
       var texto = d.texto;
       if (yEl && yEl.value.trim()) texto += ' Y ' + yEl.value.trim();
@@ -1413,6 +1515,7 @@
     var estouros = [];
     function finalizarGeracao() {
       document.getElementById('cSaida').value = saidas.join('\n\n');
+      saidaEquipe = equipeCartaoAtual();
       if (estouros.length) erro.textContent = 'Atenção: ' + estouros.join(' ');
       btn.disabled = false;
       btn.textContent = 'Gerar cartão programa';
@@ -1489,6 +1592,32 @@
     var ta = document.getElementById('cSaida');
     ta.select();
     document.execCommand('copy');
+  });
+  // Salvar texto editado (v58): o texto do cSaida, depois de editado
+  // à mão, fica guardado na aba CARTOES (coluna TEXTO_FINAL) e volta
+  // no getTextoCartao quando o cartão é reaberto. Regerar o cartão
+  // limpa o texto salvo (os itens mudaram, o texto editado envelhece).
+  document.getElementById('btnSalvarTextoCartao').addEventListener('click', function () {
+    var erro = document.getElementById('erroCartao');
+    erro.textContent = '';
+    var eq = equipeCartaoAtual();
+    if (!eq) { erro.textContent = 'Selecione o comandante da equipe para salvar o texto.'; return; }
+    var texto = (document.getElementById('cSaida') || {}).value || '';
+    if (!texto.trim()) { erro.textContent = 'O texto do cartão está vazio — gere o cartão antes de salvar o texto.'; return; }
+    var btn = this;
+    btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function () {
+        btn.disabled = false;
+        saidaEquipe = eq;
+        p4Toast('Texto salvo.', true);
+      })
+      .withFailureHandler(function (e) {
+        btn.disabled = false;
+        if (falhaAcesso(e)) return;
+        erro.textContent = 'Erro ao salvar o texto: ' + e.message;
+      })
+      .salvarTextoCartao(TOKEN, dataCartaoAtual(), gp(), eq, texto);
   });
 
   /* ---------------- início ---------------- */
