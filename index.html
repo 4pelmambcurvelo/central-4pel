@@ -529,10 +529,11 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
         <option value="todas">Todas as demandas</option>
         <option value="mc">MC — Monitoramento Contínuo</option>
         <option value="balcao">GP — Denúncias de balcão</option>
-        <option value="denddu">DEN/DDU — Sala de Apoio Virtual</option>
+        <option value="denddu">DEN/DDU — Denúncias importadas (PDF)</option>
         <option value="mppj">MP/PJ — Ofícios do MP e do Judiciário</option>
       </select>
       <div id="acoesDemandas"></div>
+      <div id="msgImportarDenDdu" style="font-size:13px; color:#373435; min-height:16px; margin-top:8px;"></div>
     </div>
   </div>
 
@@ -1009,7 +1010,9 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <label for="cBuscaProtocolo">Adicionar demanda — buscar pelo protocolo/código</label>
       <input type="text" id="cBuscaProtocolo" style="width:100%;" placeholder="Ex.: 3177, 24142122668, gpcurvelo26-001">
       <button class="btn sec" id="btnBuscarDemanda">Buscar demanda</button>
+      <button class="btn sec" id="btnImportarDenDdu" style="display:none;">Importar PDFs DEN/DDU da pasta</button>
       <div class="msg" id="msgBuscaDemanda"></div>
+      <div class="msg" id="msgImportarDenDduGestao"></div>
       <div id="cResultadosBusca"></div>
       <label>Demandas do cartão</label>
       <div id="cLoteBar" style="display:none; margin:4px 0 8px;">
@@ -1294,8 +1297,8 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=39"></script>
-<script src="gestao.js?v=24"></script>
+<script src="mapa.js?v=40"></script>
+<script src="gestao.js?v=25"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
 <script src="agenda.js?v=6"></script>

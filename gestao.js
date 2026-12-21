@@ -1110,6 +1110,33 @@
     desenharSelecionadasCartao();
   });
   document.getElementById('btnAplicarLote').addEventListener('click', aplicarLoteCartao);
+  // v59: importar os PDFs de DEN/DDU da pasta do Drive (só admin). O
+  // resumo aparece em msgImportarDenDduGestao; as demandas importadas
+  // passam a aparecer nesta busca (fonte DEN/DDU, aba DEN_DDU).
+  var btnImpDd = document.getElementById('btnImportarDenDdu');
+  if (btnImpDd) {
+    if (window.P4_USER && window.P4_USER.admin) btnImpDd.style.display = '';
+    btnImpDd.addEventListener('click', function () {
+      var msgI = document.getElementById('msgImportarDenDduGestao');
+      msgI.textContent = 'Importando os PDFs da pasta... (pode levar alguns segundos)';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          var partes = [r.importadas + ' importada(s)'];
+          if (r.ignoradas) partes.push(r.ignoradas + ' ignorada(s) — já estavam na base');
+          if (r.erros && r.erros.length) {
+            partes.push(r.erros.length + ' com erro: ' + r.erros.map(function (e) {
+              return e.arquivo + ' (' + e.motivo + ')';
+            }).join('; '));
+          }
+          msgI.textContent = 'Importação DEN/DDU: ' + partes.join(' · ') + '.';
+        })
+        .withFailureHandler(function (e) {
+          if (falhaAcesso(e)) return;
+          msgI.textContent = 'Erro na importação: ' + e.message;
+        })
+        .importarPdfsDenDdu(TOKEN);
+    });
+  }
   document.getElementById('btnBuscarDemanda').addEventListener('click', function () {
     var termo = document.getElementById('cBuscaProtocolo').value.trim();
     var msg = document.getElementById('msgBuscaDemanda');

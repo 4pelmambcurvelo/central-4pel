@@ -52,9 +52,12 @@
   var camadaPontos = L.layerGroup().addTo(mapa);
   var camadaBalcao = L.layerGroup().addTo(mapa);
   var camadaMpPj = L.layerGroup().addTo(mapa);
+  var camadaDenDdu = L.layerGroup().addTo(mapa);
   var marcadoresBalcao = {};
   var balcaoItens = [];
   var oficiosItens = [];
+  var denDduItens = [];
+  var marcadoresDenDdu = {};
   var oficioPorLinha = {};
   var SEDES = {
     'Curvelo': [-18.75240, -44.43387],
@@ -72,6 +75,9 @@
   }
   function oficioSemLocal_(o) {
     return o.lat === null || o.lat === undefined || o.lng === null || o.lng === undefined;
+  }
+  function denDduSemLocal_(d) {
+    return d.lat === null || d.lat === undefined || d.lng === null || d.lng === undefined;
   }
   var semLocalSeq = 0;
   function marcadorArrastavel_(item, latBase, lngBase, fonte, chave, htmlPopupStr) {
@@ -435,6 +441,7 @@
     marcadores = {};
     desenharBalcao();
     desenharMpPj();
+    desenharDenDdu();
     if (!grupSelecionado) return;
 
     var sit = situacaoFiltro();
@@ -503,6 +510,9 @@
     oficiosItens.forEach(function (o) {
       if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && o.status !== 'Concluído' && emAnd_('OFÍCIO:' + o.numero)) nAndTot++;
     });
+    denDduItens.forEach(function (d) {
+      if ((grupSelecionado === 'TODOS' || d.gp === grupSelecionado) && d.status !== 'FINALIZADA' && emAnd_(d.tipo + ':' + d.codigo)) nAndTot++;
+    });
     document.getElementById('contador').innerHTML =
       'pendentes <span class="pend">' + nPend + '</span> · em atendimento ' +
       '<span style="color:#ef6c00">' + nAndTot + '</span> · atendidos ' +
@@ -512,8 +522,10 @@
       var vDem = (document.getElementById('selDemandas') || {}).value || '';
       var contaB = (vDem === '' || vDem === 'todas' || vDem === 'balcao');
       var contaO = (vDem === '' || vDem === 'todas' || vDem === 'mppj');
+      var contaD = (vDem === '' || vDem === 'todas' || vDem === 'denddu');
       if (contaB) balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && b.status !== 'Atendida') nSem++; });
       if (contaO) oficiosItens.forEach(function (o) { if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && oficioSemLocal_(o) && o.status !== 'Concluído') nSem++; });
+      if (contaD) denDduItens.forEach(function (d) { if ((grupSelecionado === 'TODOS' || d.gp === grupSelecionado) && denDduSemLocal_(d) && d.status !== 'FINALIZADA') nSem++; });
       document.getElementById('contador').innerHTML =
         '<span style="color:#616161"><b>' + nSem + ' demandas sem localização</b></span> — arraste os pinos cinza para o local certo';
     }
@@ -935,6 +947,7 @@
     camadaVisivel_(camadaPontos, v === 'todas' || v === 'mc');
     camadaVisivel_(camadaBalcao, v === 'todas' || v === 'balcao');
     camadaVisivel_(camadaMpPj, v === 'todas' || v === 'mppj');
+    camadaVisivel_(camadaDenDdu, v === 'todas' || v === 'denddu');
     var dicaT = document.getElementById('dica');
     if (dicaT && grupSelecionado) {
       if (v === '') { dicaT.innerHTML = 'Selecione a <b>demanda</b> no menu lateral<br>para carregar os pontos no mapa.'; dicaT.style.display = 'block'; }
@@ -958,13 +971,37 @@
       acaoLink('Abrir o painel de denúncias', function () { abrirPainelBalcao(); });
     }
     if (v === 'mppj') acaoLink('Abrir o painel de ofícios', function () { abrirPainelMpPj_(); });
+    if (v === 'denddu') {
+      acaoLink('Responder na Sala de Apoio Virtual', null, 'https://andersonarcari.github.io/sala-de-apoio-virtual/');
+      if (window.P4_USER && window.P4_USER.admin) {
+        acaoLink('Importar PDFs da pasta', function () { importarDenDduDaPasta(); });
+      }
+    }
     if (situacaoFiltro() === 'semlocal' && grupSelecionado) desenhar(false);
   }
+  function importarDenDduDaPasta() {
+    var msg = document.getElementById('msgImportarDenDdu');
+    if (msg) msg.textContent = 'Importando os PDFs da pasta... (pode levar alguns segundos)';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        var partes = [];
+        partes.push(r.importadas + ' importada(s)');
+        if (r.ignoradas) partes.push(r.ignoradas + ' ignorada(s) — já estavam na base');
+        if (r.erros && r.erros.length) {
+          partes.push(r.erros.length + ' com erro: ' + r.erros.map(function (e) {
+            return e.arquivo + ' (' + e.motivo + ')';
+          }).join('; '));
+        }
+        if (msg) msg.textContent = 'Importação: ' + partes.join(' · ') + '.';
+        carregarDenDduMapa();
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        if (msg) msg.textContent = 'Erro na importação: ' + erro.message;
+      })
+      .importarPdfsDenDdu(TOKEN);
+  }
   document.getElementById('selDemandas').addEventListener('change', function () {
-    if (this.value === 'denddu') {
-      window.open('https://andersonarcari.github.io/sala-de-apoio-virtual/', '_blank');
-      this.value = '';
-    }
     aplicarTipoDemanda();
   });
   aplicarTipoDemanda();
@@ -1536,6 +1573,7 @@
 
     carregarBalcao();
     carregarOficiosPins();
+    carregarDenDduMapa();
     carregarEmAtendimento();
   }
 
@@ -1730,6 +1768,136 @@
         var mg = marcadorGrupo_(g, g[0].lat, g[0].lng, '#1565c0');
         mg._demanda = { tipo: 'GRUPO', chave: '', gp: g[0].item.gp };
         mg.addTo(camadaMpPj);
+      }
+    });
+  }
+  /* --------------------- DEN/DDU (PDFs importados da pasta) --------------------- */
+  function carregarDenDduMapa() {
+    google.script.run
+      .withSuccessHandler(function (lista) {
+        denDduItens = lista || [];
+        desenharDenDdu();
+      })
+      .withFailureHandler(function (erro) { falhaAcesso(erro); })
+      .getDenDduMapa(TOKEN, '');
+  }
+  function htmlPopupDenDdu(d, lat, lng) {
+    var chave = d.tipo + ':' + d.codigo;
+    var fin = d.status === 'FINALIZADA';
+    var h = '<div style="font-size:13px; line-height:1.45">';
+    h += '<b>' + esc(d.tipo) + ' ' + esc(d.codigo) + '</b> · GP ' + esc(d.gp) + '<br>';
+    h += '<b>Status:</b> ' + (fin ? 'Finalizada' : 'Pendente') + '<br>';
+    var ea = emAnd_(chave);
+    if (ea && !fin) h += '<b>Em atendimento:</b> cartão programa de ' + dataBR_(ea.data) + (ea.equipe ? '<br><b>Equipe:</b> ' + esc(ea.equipe) : '') + '<br>';
+    h += historicoHtml_(chave);
+    if (d.natureza) h += '<b>Natureza:</b> ' + esc(d.natureza) + '<br>';
+    if (d.municipio) h += '<b>Município:</b> ' + esc(d.municipio) + (d.bairro ? ' · ' + esc(d.bairro) : '') + '<br>';
+    if (d.endereco) h += '<b>Local:</b> ' + esc(d.endereco) + '<br>';
+    if (d.referencia) h += '<b>Referência:</b> ' + esc(d.referencia) + '<br>';
+    if (d.descricaoAcesso) h += '<b>Acesso:</b> ' + esc(d.descricaoAcesso) + '<br>';
+    if (d.relato) h += '<b>Relato:</b> ' + esc(d.relato.length > 220 ? d.relato.slice(0, 220) + '…' : d.relato) + '<br>';
+    if (d.dataCadastro) h += '<b>Cadastro:</b> ' + esc(d.dataCadastro) + '<br>';
+    if (d.alertas) h += '<span style="color:#B3261E"><b>⚠ Importação:</b> ' + esc(d.alertas) + '</span><br>';
+    if (d.pdfUrl) h += '<a href="' + esc(d.pdfUrl) + '" target="_blank" rel="noopener">Abrir PDF da denúncia</a><br>';
+    if (lat !== null && lat !== undefined && lng !== null && lng !== undefined) {
+      h += '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng +
+        '" target="_blank" rel="noopener">Traçar rota até o local</a><br>';
+    }
+    if (!fin) {
+      h += '<button class="acao" onclick="adicionarCartaoDoMapa(\'' + chave + '\')">Adicionar ao cartão programa</button> ';
+      h += '<button class="acao" onclick="p4FinalizarDenDdu(\'' + d.tipo + '\',\'' + esc(d.codigo) + '\',true)">Confirmar finalização</button>';
+    } else {
+      h += '<button class="acao" onclick="p4FinalizarDenDdu(\'' + d.tipo + '\',\'' + esc(d.codigo) + '\',false)">Reabrir</button>';
+    }
+    h += htmlPoligonalEnviada();
+    h += '</div>';
+    return h;
+  }
+  window.p4FinalizarDenDdu = function (tipo, codigo, finalizada) {
+    google.script.run
+      .withSuccessHandler(function () {
+        denDduItens.forEach(function (x) {
+          if (x.tipo === tipo && x.codigo === codigo) x.status = finalizada ? 'FINALIZADA' : 'PENDENTE';
+        });
+        var av = document.getElementById('aviso');
+        av.textContent = tipo + ' ' + codigo + (finalizada ? ' finalizada.' : ' reaberta.');
+        av.style.display = 'block';
+        setTimeout(function () { av.style.display = 'none'; }, 3500);
+        desenhar(false);
+      })
+      .withFailureHandler(function (erro) {
+        if (falhaAcesso(erro)) return;
+        var av = document.getElementById('aviso');
+        av.textContent = 'Erro: ' + erro.message;
+        av.style.display = 'block';
+        setTimeout(function () { av.style.display = 'none'; }, 5000);
+      })
+      .marcarFinalizadaDenDdu(TOKEN, tipo, codigo, finalizada);
+  };
+  function desenharDenDdu() {
+    if (typeof camadaDenDdu === 'undefined') return;
+    camadaDenDdu.clearLayers();
+    marcadoresDenDdu = {};
+    if (!grupSelecionado) return;
+    var sit = situacaoFiltro();
+    if (sit === 'semlocal') {
+      denDduItens.forEach(function (d) {
+        if (grupSelecionado !== 'TODOS' && d.gp !== grupSelecionado) return;
+        if (!denDduSemLocal_(d)) return;
+        if (d.status === 'FINALIZADA') return;
+        var sd = SEDES[d.gp];
+        if (!sd) return;
+        var m = marcadorArrastavel_(d, sd[0], sd[1], d.tipo, d.codigo, htmlPopupDenDdu(d, null, null));
+        m._demanda = { tipo: d.tipo, chave: d.codigo, gp: d.gp };
+        m.addTo(camadaDenDdu);
+        marcadoresDenDdu[d.tipo + ':' + d.codigo] = m;
+      });
+      return;
+    }
+    var paraMapaDd = [];
+    denDduItens.forEach(function (d) {
+      if (grupSelecionado !== 'TODOS' && d.gp !== grupSelecionado) return;
+      var chave = d.tipo + ':' + d.codigo;
+      var ea = emAnd_(chave);
+      var fin = d.status === 'FINALIZADA';
+      if (sit === 'pendentes' && (fin || ea)) return;
+      if (sit === 'andamento' && (fin || !ea)) return;
+      if (sit === 'atendidos' && !fin) return;
+      if (denDduSemLocal_(d)) return;
+      if (!fin) {
+        registrarCartaoMapa(chave, {
+          fonte: d.tipo, codigo: d.codigo, gp: d.gp || '', municipio: d.municipio || '',
+          endereco: d.endereco || '', assunto: d.natureza || '',
+          texto: 'ATENDER DENUNCIA ' + d.tipo + ' ' + d.codigo + ', ' +
+            (d.endereco ? d.endereco + ' - ' : '') + String(d.municipio || '').toUpperCase(),
+          minutos: 60
+        });
+      }
+      paraMapaDd.push({
+        tipo: d.tipo, chave: d.codigo, item: d, lat: d.lat, lng: d.lng,
+        rotulo: d.tipo + ' ' + d.codigo + ' — ' + (fin ? 'Finalizada' : (ea ? 'Em atendimento' : 'Pendente')) + (d.municipio ? ' · ' + d.municipio : ''),
+        html: htmlPopupDenDdu(d, d.lat, d.lng),
+        pendente: !fin && !ea, andamento: !!ea && !fin
+      });
+    });
+    agrupar_(paraMapaDd).forEach(function (g) {
+      if (g.length === 1) {
+        var it0 = g[0], d0 = it0.item;
+        var ea0 = emAnd_(d0.tipo + ':' + d0.codigo);
+        var m = L.circleMarker([it0.lat, it0.lng], {
+          radius: 7, color: '#ffffff', weight: 1.5,
+          fillColor: d0.status === 'FINALIZADA' ? '#2E7A4F' : (ea0 ? '#ef6c00' : '#00897b'),
+          fillOpacity: 0.9
+        });
+        m.bindPopup(it0.html, { maxWidth: 320 });
+        m._demanda = { tipo: d0.tipo, chave: d0.codigo, gp: d0.gp };
+        m.addTo(camadaDenDdu);
+        marcadoresDenDdu[d0.tipo + ':' + d0.codigo] = m;
+      } else {
+        var mg = marcadorGrupo_(g, g[0].lat, g[0].lng, '#00897b');
+        mg._demanda = { tipo: 'GRUPO', chave: '', gp: g[0].item.gp };
+        g.forEach(function (it) { marcadoresDenDdu[it.item.tipo + ':' + it.chave] = mg; });
+        mg.addTo(camadaDenDdu);
       }
     });
   }
