@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denúncia de balcão — 4º Pelotão de Polícia Militar de Meio Ambiente</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #F5F3EE; }
+#pg-balcao { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; background: #F5F3EE; color: #222; }#pg-balcao .caixa { max-width: 560px; margin: 0 auto; padding: 16px; box-sizing: border-box; }#pg-balcao .cartao { background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.15); padding: 20px; }#pg-balcao .brasoes { display: flex; justify-content: center; align-items: center; gap: 28px; margin-bottom: 8px; }#pg-balcao .brasoes img { height: 84px; width: auto; }#pg-balcao h1 { font-size: 17px; text-align: center; margin: 4px 0 0; }#pg-balcao h2 { font-size: 14px; text-align: center; margin: 2px 0 0; font-weight: normal; color: #444; }#pg-balcao .subt { text-align: center; color: #666; font-size: 13px; margin: 8px 0 16px; }#pg-balcao label { display: block; font-size: 13px; font-weight: bold; margin: 14px 0 4px; }#pg-balcao label .opc { font-weight: normal; color: #777; }#pg-balcao input[type="text"],
+#pg-balcao input[type="tel"],
+#pg-balcao input[type="file"],
+#pg-balcao select,
+#pg-balcao textarea {
+    width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px;
+    border: 1px solid #999; border-radius: 6px; background: #fff;
+  }#pg-balcao textarea { min-height: 96px; resize: vertical; }#pg-balcao .dica-gp { font-size: 13px; color: #373435; margin-top: 4px; min-height: 16px; }#pg-balcao #blocoMapa { display: none; }#pg-balcao #mapaBalcao { height: 300px; border: 1px solid #999; border-radius: 6px; margin-top: 4px; z-index: 0; }#pg-balcao .coords { font-size: 13px; color: #373435; margin-top: 4px; min-height: 16px; }#pg-balcao #btnLocalizacao {
+    width: 100%; margin-top: 6px; font-size: 14px; font-weight: bold; padding: 9px;
+    border: 1px solid #373435; border-radius: 6px; background: #fff; color: #373435; cursor: pointer;
+  }#pg-balcao #btnEnviar {
+    width: 100%; margin-top: 20px; font-size: 16px; font-weight: bold; padding: 12px;
+    border: 0; border-radius: 6px; background: #373435; color: #fff; cursor: pointer;
+  }#pg-balcao #btnEnviar:disabled { background: #888; }#pg-balcao #erro { color: #B3261E; font-size: 14px; margin-top: 10px; min-height: 18px; text-align: center; }#pg-balcao .isca { position: absolute; left: -9999px; top: -9999px; height: 1px; width: 1px; opacity: 0; }#pg-balcao
+  #comprovante { display: none; text-align: center; }#pg-balcao #comprovante .ok { font-size: 15px; color: #2E7A4F; font-weight: bold; }#pg-balcao #protocolo { font-size: 26px; font-weight: bold; letter-spacing: .5px; margin: 10px 0 2px; color: #373435; }#pg-balcao #gpDestino { font-size: 14px; color: #444; margin-bottom: 14px; }#pg-balcao #linkPdf {
+    display: block; font-size: 15px; font-weight: bold; padding: 11px; border-radius: 6px;
+    background: #f9a825; color: #000; text-decoration: none; margin-bottom: 10px;
+  }#pg-balcao #btnOutra {
+    width: 100%; font-size: 14px; padding: 10px; border: 1px solid #373435; border-radius: 6px;
+    background: #fff; color: #373435; cursor: pointer; font-weight: bold;
+  }#pg-balcao .rodape { text-align: center; color: #888; font-size: 12px; margin-top: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="pg-balcao">
+<div class="caixa">
+  <div class="cartao">
+
+    <div id="formulario">
+      <div class="brasoes">
+        <img id="brasaoPmmg" alt="Polícia Militar de Minas Gerais">
+        <img id="brasaoMamb" alt="Batalhão de Polícia Militar de Meio Ambiente">
+      </div>
+      <h1>POLÍCIA MILITAR DE MINAS GERAIS</h1>
+      <h2>Batalhão de Polícia Militar de Meio Ambiente — 4º Pelotão</h2>
+      <p class="subt">Denúncia de balcão — registro eletrônico.<br>
+      Preencha os dados do fato. A denúncia é encaminhada ao grupamento responsável pelo município.</p>
+
+      <label for="municipio">Município do fato *</label>
+      <select id="municipio"><option value="">Selecione...</option></select>
+      <div class="dica-gp" id="dicaGp"></div>
+
+      <label for="assunto">Assunto *</label>
+      <select id="assunto"><option value="">Selecione...</option></select>
+
+      <label for="endereco">Endereço / local do fato *</label>
+      <input type="text" id="endereco" placeholder="Rua, número, bairro ou ponto de referência">
+
+      <div id="blocoMapa">
+        <label>Local no mapa <span class="opc">(toque no ponto exato do fato, se souber)</span></label>
+        <div id="mapaBalcao"></div>
+        <div class="coords" id="coords"></div>
+        <button type="button" id="btnLocalizacao">Usar minha localização atual</button>
+      </div>
+
+      <label for="sintese">Síntese dos fatos *</label>
+      <textarea id="sintese" placeholder="Descreva o que está acontecendo no local"></textarea>
+
+      <label for="denunciado">Denunciado <span class="opc">(se souber)</span></label>
+      <input type="text" id="denunciado" placeholder="Nome ou apelido do denunciado">
+
+      <label for="denunciante">Seu nome <span class="opc">(opcional)</span></label>
+      <input type="text" id="denunciante" placeholder="Nome do denunciante">
+
+      <label for="contato">Telefone de contato <span class="opc">(opcional)</span></label>
+      <input type="tel" id="contato" placeholder="(00) 00000-0000">
+
+      <label for="anexo">Anexo (opcional): PDF ou foto, até 10 MB</label>
+      <input type="file" id="anexo" accept=".pdf,.jpg,.jpeg,.png">
+      <div class="dica-gp" id="anexoNome"></div>
+
+      <input type="text" id="website" class="isca" tabindex="-1" autocomplete="off">
+
+      <button id="btnEnviar">Gerar denúncia</button>
+      <div id="erro"></div>
+      <p class="rodape">Ao gerar, você recebe um número de protocolo e o PDF da denúncia.<br>
+      Guarde o protocolo para acompanhar o atendimento.</p>
+    </div>
+
+    <div id="comprovante">
+      <p class="ok">Denúncia registrada com sucesso.</p>
+      <div id="protocolo"></div>
+      <div id="gpDestino"></div>
+      <a id="linkPdf" href="#" target="_blank" rel="noopener">Baixar / imprimir o PDF da denúncia</a>
+      <button id="btnOutra">Registrar outra denúncia</button>
+      <p class="rodape">Guarde o número do protocolo.<br>
+      A denúncia será apurada pelo grupamento responsável pelo município do fato.</p>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="shim.js?v=10"></script>
+<script src="balcao.js?v=1"></script>
+<script>
+  iniciarBalcao();
+</script>
+</body>
+</html>
