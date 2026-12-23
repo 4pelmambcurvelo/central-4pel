@@ -176,9 +176,58 @@
   }
   window.p4DesligarFiltroCartao = function () {
     window.P4_FILTRO_CARTAO = null;
+    var sf = document.getElementById('selCartaoFiltro');
+    if (sf) sf.value = '';
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
     desenhar(false);
   };
+  /* Seletor de cartão no menu do mapa (pedido de Titu, 22/12/2026):
+     lista os cartões salvos (EM_ATENDIMENTO) como "CMD SGT NOME
+     DD-MM"; escolher um liga o mesmo filtro temporário do painel
+     de Gestão — os dois ficam sincronizados. */
+  function rotuloCartaoFiltro_(data, comandante) {
+    var t = String(comandante || '').split(/\s+/).filter(Boolean);
+    var iPm = t.indexOf('PM');
+    var pg = iPm >= 0 ? t.slice(0, iPm) : [];
+    var nome = iPm >= 0 ? t.slice(iPm + 1) : t;
+    var abrev = pg.filter(function (x) { return x !== 'PM' && !/º/.test(x); })
+      .map(function (x) { return x.toUpperCase(); }).join(' ');
+    var p = String(data || '').split('-');
+    var dm = p.length === 3 ? p[2] + '-' + p[1] : String(data || '');
+    return 'CMD ' + (abrev ? abrev + ' ' : '') + nome.join(' ').toUpperCase() + ' ' + dm;
+  }
+  function montarFiltroCartao_() {
+    var sel = document.getElementById('selCartaoFiltro');
+    if (!sel) return;
+    var vistos = {};
+    Object.keys(emHistorico).forEach(function (ch) {
+      (emHistorico[ch] || []).forEach(function (r) {
+        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+        if (!r.data || !cmd) return;
+        vistos[r.data + '|' + cmd] = { data: r.data, comandante: cmd };
+      });
+    });
+    var lista = Object.keys(vistos).map(function (k) { return vistos[k]; });
+    lista.sort(function (a, b) {
+      if (a.data !== b.data) return a.data < b.data ? 1 : -1;
+      return a.comandante < b.comandante ? -1 : 1;
+    });
+    var atual = window.P4_FILTRO_CARTAO
+      ? window.P4_FILTRO_CARTAO.data + '|' + window.P4_FILTRO_CARTAO.comandante : '';
+    sel.innerHTML = '';
+    var op0 = document.createElement('option');
+    op0.value = '';
+    op0.textContent = 'Todos (sem filtro)';
+    sel.appendChild(op0);
+    lista.forEach(function (c) {
+      var op = document.createElement('option');
+      op.value = c.data + '|' + c.comandante;
+      op.textContent = rotuloCartaoFiltro_(c.data, c.comandante);
+      sel.appendChild(op);
+    });
+    sel.value = atual;
+    if (sel.value !== atual) sel.value = '';
+  }
   function historicoHtml_(chave) {
     var hs = emHistorico[chave] || [];
     if (!hs.length) return '';
@@ -210,6 +259,7 @@
           emHistorico[ch].sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
           emAtendimento[ch] = emHistorico[ch][emHistorico[ch].length - 1];
         });
+        montarFiltroCartao_();
         if (grupSelecionado) desenhar(false);
       })
       .withFailureHandler(function () {})
@@ -976,6 +1026,17 @@
   document.getElementById('btnBuscar').addEventListener('click', buscar);
   document.getElementById('busca').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') buscar();
+  });
+  document.getElementById('selCartaoFiltro').addEventListener('change', function () {
+    var v = this.value;
+    if (!v) {
+      window.P4_FILTRO_CARTAO = null;
+    } else {
+      var ix = v.indexOf('|');
+      window.P4_FILTRO_CARTAO = { data: v.slice(0, ix), comandante: v.slice(ix + 1) };
+    }
+    if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
+    if (grupSelecionado) desenhar(false);
   });
   document.getElementById('selSituacao').addEventListener('change', function () {
     var avS = document.getElementById('aviso');

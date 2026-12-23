@@ -538,6 +538,13 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   </div>
 
   <div class="secao">
+    <h2>Cartão programa</h2>
+    <select id="selCartaoFiltro" class="sel-lista">
+      <option value="" selected>Todos (sem filtro)</option>
+    </select>
+  </div>
+
+  <div class="secao">
     <button class="menu-toggle" id="btnFiltros">Filtros <span class="seta">▸</span></button>
     <div id="corpoFiltros" style="display:none">
       <h2>Ano</h2>
@@ -1300,7 +1307,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=43"></script>
+<script src="mapa.js?v=44"></script>
 <script src="gestao.js?v=28"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
