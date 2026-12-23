@@ -149,8 +149,9 @@
      O mapa passa a mostrar só as demandas que casam — vindas dos
      cartões salvos (EM_ATENDIMENTO, sem corte de data: o filtro não
      expira) ou da lista em montagem no painel
-     (window.P4_CARTAO_EM_CURSO). Ligado pelo menu do mapa (selects
-     Militar/Data) ou pelo painel do cartão (Gestão), sincronizados. */
+     (window.P4_CARTAO_EM_CURSO). Ligado pelo menu do mapa (select
+     Militar + painel de data) ou pelo painel do cartão (Gestão),
+     sincronizados. */
   function passaFiltroCartao_(chave) {
     var f = window.P4_FILTRO_CARTAO;
     if (!f) return true;
@@ -195,16 +196,19 @@
     window.P4_FILTRO_CARTAO = null;
     var sm = document.getElementById('selCartaoMilitar');
     if (sm) sm.value = '';
-    montarSelectDataCartao_('', '');
+    var inpD = document.getElementById('inpCartaoData');
+    if (inpD) inpD.value = '';
+    atualizarAvisoCartaoData_();
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
     desenhar(false);
   };
   /* Seletores do filtro de cartão no menu do mapa (pedido de Titu,
      22/12/2026; fluxo Militar → Data igual ao app em 23/12/2026):
-     dois selects — primeiro o militar (comandante), depois as datas
-     dos cartões dele. Os cartões vêm dos salvos (EM_ATENDIMENTO, sem
-     corte de data) e o filtro é o mesmo do painel de Gestão — os
-     dois lugares ficam sincronizados. */
+     select do militar (comandante) + painel de data (input date —
+     a lista de datas cresceria o ano todo, decisão de 23/12/2026).
+     Os cartões vêm dos salvos (EM_ATENDIMENTO, sem corte de data)
+     e o filtro é o mesmo do painel de Gestão — os dois lugares
+     ficam sincronizados. */
   function nomeCartaoFiltro_(comandante) {
     var t = String(comandante || '').split(/\s+/).filter(Boolean);
     var iPm = t.indexOf('PM');
@@ -251,43 +255,52 @@
     sel.value = desejado || '';
     if (sel.value !== (desejado || '')) sel.value = '';
   }
-  function montarSelectDataCartao_(militar, desejada) {
-    var sel = document.getElementById('selCartaoData');
-    if (!sel) return;
-    var porCmd = cartoesSalvosCartao_();
-    var datas = {};
-    if (militar) {
-      datas = porCmd[militar] || {};
-    } else {
-      Object.keys(porCmd).forEach(function (cmd) {
-        Object.keys(porCmd[cmd]).forEach(function (d) { datas[d] = true; });
+  /* Aviso "sem cartão": com data escolhida no painel, confere se
+     existe cartão (salvo no EM_ATENDIMENTO ou em montagem no
+     painel) naquela data — e daquele militar, se um estiver
+     escolhido. Sem cartão, mostra o aviso explicando o mapa vazio;
+     o filtro aplica mesmo assim (a escolha é explícita). */
+  function atualizarAvisoCartaoData_() {
+    var div = document.getElementById('cartaoDataAviso');
+    if (!div) return;
+    var sm = document.getElementById('selCartaoMilitar');
+    var inp = document.getElementById('inpCartaoData');
+    var mil = sm ? String(sm.value || '').trim().toUpperCase() : '';
+    var dat = inp ? (inp.value || '') : '';
+    var mostrar = '';
+    if (dat) {
+      var achou = false;
+      Object.keys(emHistorico).forEach(function (ch) {
+        if (achou) return;
+        (emHistorico[ch] || []).forEach(function (r) {
+          if (achou || r.data !== dat) return;
+          var eq = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
+          if (!mil || eq === mil) achou = true;
+        });
       });
+      if (!achou) {
+        (window.P4_CARTAO_EM_CURSO || []).forEach(function (it) {
+          if (achou || it.data !== dat) return;
+          if (!mil || String(it.comandante || '').trim().toUpperCase() === mil) achou = true;
+        });
+      }
+      if (!achou) mostrar = mil ? 'Sem cartão dele nessa data.' : 'Sem cartão nessa data.';
     }
-    var lista = Object.keys(datas).sort(function (a, b) { return a < b ? 1 : -1; });
-    sel.innerHTML = '';
-    var op0 = document.createElement('option');
-    op0.value = '';
-    op0.textContent = 'Todas as datas';
-    sel.appendChild(op0);
-    lista.forEach(function (d) {
-      var op = document.createElement('option');
-      op.value = d;
-      op.textContent = dataBR_(d);
-      sel.appendChild(op);
-    });
-    sel.value = desejada || '';
-    if (sel.value !== (desejada || '')) sel.value = '';
+    div.textContent = mostrar;
+    div.style.display = mostrar ? 'block' : 'none';
   }
-  /* Remonta os dois selects refletindo o window.P4_FILTRO_CARTAO
-     atual: preserva militar/data que ainda existem nas opções; o
-     que sumiu volta pra '' no select (o filtro em si não é tocado
-     aqui — quem muda o filtro é o change dos selects, o painel de
-     Gestão ou o p4DesligarFiltroCartao). */
+  /* Remonta o menu do filtro refletindo o window.P4_FILTRO_CARTAO
+     atual: o select do militar preserva quem ainda existe nas
+     opções (o que sumiu volta pra '') e o painel de data recebe a
+     data do filtro ('' = sem data). O filtro em si não é tocado
+     aqui — quem muda o filtro é o change dos controles, o painel
+     de Gestão ou o p4DesligarFiltroCartao. */
   function montarFiltroCartao_() {
     var f = window.P4_FILTRO_CARTAO;
     montarSelectMilitarCartao_(f ? (f.comandante || '') : '');
-    var selM = document.getElementById('selCartaoMilitar');
-    montarSelectDataCartao_(selM ? selM.value : '', f ? (f.data || '') : '');
+    var inp = document.getElementById('inpCartaoData');
+    if (inp) inp.value = f ? (f.data || '') : '';
+    atualizarAvisoCartaoData_();
   }
   window.P4_sincronizarFiltroCartaoMenu = function () { montarFiltroCartao_(); };
   function historicoHtml_(chave) {
@@ -1091,21 +1104,21 @@
   });
   function aplicarFiltroCartaoMenu_() {
     var sm = document.getElementById('selCartaoMilitar');
-    var sd = document.getElementById('selCartaoData');
+    var inp = document.getElementById('inpCartaoData');
     var mil = sm ? sm.value : '';
-    var dat = sd ? sd.value : '';
+    var dat = inp ? inp.value : '';
     window.P4_FILTRO_CARTAO = (mil || dat) ? { data: dat, comandante: mil } : null;
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
     atualizarBarraFiltroCartao_();
     if (grupSelecionado) desenhar(false);
   }
   document.getElementById('selCartaoMilitar').addEventListener('change', function () {
-    var sd = document.getElementById('selCartaoData');
-    montarSelectDataCartao_(this.value, sd ? sd.value : '');
     aplicarFiltroCartaoMenu_();
+    atualizarAvisoCartaoData_();
   });
-  document.getElementById('selCartaoData').addEventListener('change', function () {
+  document.getElementById('inpCartaoData').addEventListener('change', function () {
     aplicarFiltroCartaoMenu_();
+    atualizarAvisoCartaoData_();
   });
   document.getElementById('selSituacao').addEventListener('change', function () {
     var avS = document.getElementById('aviso');
