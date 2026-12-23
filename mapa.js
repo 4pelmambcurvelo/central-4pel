@@ -152,41 +152,150 @@
      (window.P4_CARTAO_EM_CURSO). Ligado pelo menu do mapa (select
      Militar + painel de data) ou pelo painel do cartão (Gestão),
      sincronizados. Desde a v47 o militar do filtro pode ser
-     qualquer membro da equipe do cartão, não só o comandante: a
-     API v67 manda os membros de cada cartão em getEmAtendimento;
-     sem esse campo, a entrada guarda só o comandante e o filtro
-     funciona como antes. */
-  /* O militar casa com a entrada do cartão se for o comandante
-     (equipe sem o prefixo "Comandante:") OU se estiver entre os
-     membros da equipe. alvo já vem trim + maiúsculas; a comparação
-     é case-insensitive, com trim dos dois lados. */
-  function militarCasaCartao_(r, alvo) {
-    var eq = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
-    if (eq === alvo) return true;
+     qualquer membro da equipe do cartão, não só o comandante.
+     Desde a v48 o select lista TODOS os militares do EFETIVO dos
+     GPs (getEfetivo), com valor = matrícula; o filtro guarda
+     também matricula e nome, sem remover o campo comandante (o
+     painel de Gestão só manda {data, comandante} — nesse caso a
+     matrícula é resolvida pelo efetivo via nome normalizado).
+     Sem o efetivo (falha ou vazio na carga), o select cai pro
+     modo da v47: união de comandantes e membros dos cartões,
+     valor = nome — o filtro não quebra. */
+  /* Normalização de nome pro casamento deste filtro: maiúsculas,
+     sem acentos e sem os tokens de graduação/patente (o nome do
+     efetivo é limpo; o do cartão/escala vem como "2º Sgt PM NOME"
+     ou "2 SGT NOME"). Usada em TODOS os casamentos por nome daqui. */
+  function normNomeMilitar_(s) {
+    var t = String(s || '').toUpperCase();
+    try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    var DROP = { TEN: 1, CEL: 1, MAJ: 1, CAP: 1, SGT: 1, CB: 1, SD: 1, PM: 1, QPR: 1, QPM: 1 };
+    var toks = t.split(/[^A-Z0-9]+/);
+    var bons = [];
+    for (var i = 0; i < toks.length; i++) {
+      var tk = toks[i];
+      if (!tk || DROP[tk]) continue;
+      if (/^\d{1,2}$/.test(tk)) continue;
+      bons.push(tk);
+    }
+    return bons.join(' ');
+  }
+  /* Efetivo carregado pro filtro (getEfetivo com gp '': o admin
+     recebe todos os GPs; o não-admin é travado no próprio GP pelo
+     servidor) e as opções atuais do select, na ordem dos <option>. */
+  var p4EfetivoFiltro = [];
+  var p4OpcoesMilitarFiltro = [];
+  function carregarEfetivoFiltro_() {
+    p4Chamar('getEfetivo', [TOKEN, ''], function (lista) {
+      p4EfetivoFiltro = (lista || []).filter(function (m) {
+        return m && m.ativo !== false && String(m.nome || '').trim();
+      }).map(function (m) {
+        return { matricula: String(m.matricula || ''), nome: String(m.nome || '').trim(),
+          pg: String(m.pg || ''), gp: String(m.gp || '') };
+      });
+      montarFiltroCartao_();
+    }, function () { /* sem efetivo: o select fica no modo cartões (v47) */ });
+  }
+  /* Militar selecionado no filtro, como {matricula, nome}: vem dos
+     campos matricula/nome do P4_FILTRO_CARTAO; quando o filtro veio
+     do painel de Gestão (só {data, comandante}), a matrícula é
+     resolvida pelo efetivo via nome normalizado — sem casamento no
+     efetivo, segue só com o nome (casamento por nome, como na v47). */
+  function selMilitarFiltro_() {
+    var f = window.P4_FILTRO_CARTAO;
+    if (!f) return null;
+    var mat = String(f.matricula || '').trim();
+    var nome = String(f.nome || f.comandante || '').trim();
+    var i, m;
+    if (mat) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (String(m.matricula || '') === mat) { nome = m.nome || nome; break; }
+      }
+      return { matricula: mat, nome: nome };
+    }
+    if (!nome) return null;
+    var alvo = normNomeMilitar_(nome);
+    if (alvo) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (normNomeMilitar_(m.nome) === alvo) {
+          return { matricula: String(m.matricula || ''), nome: m.nome };
+        }
+      }
+    }
+    return { matricula: '', nome: nome };
+  }
+  /* Rótulo do militar selecionado pra barra laranja: o do efetivo
+     (pg + nome, sem o sufixo de GP); fora do efetivo, o nome cru. */
+  function rotuloMilitarFiltro_(sel) {
+    if (!sel) return '';
+    var i, m;
+    if (sel.matricula) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (String(m.matricula || '') === String(sel.matricula)) {
+          return (String(m.pg || '') + ' ' + m.nome).trim();
+        }
+      }
+    }
+    var alvo = normNomeMilitar_(sel.nome || '');
+    if (alvo) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (normNomeMilitar_(m.nome) === alvo) {
+          return (String(m.pg || '') + ' ' + m.nome).trim();
+        }
+      }
+    }
+    return String(sel.nome || '');
+  }
+  /* O militar casa com a entrada do cartão se: (a) algum membro
+     tem a matrícula dele (as duas não-vazias); ou (b) o nome
+     normalizado dele casa com o comandante (equipe sem o prefixo
+     "Comandante:") ou com o nome de algum membro. Os membros são
+     objetos {nome, matricula} desde a API v68 (na carga, string do
+     formato antigo já vira objeto com matricula ''). */
+  function militarCasaCartao_(r, sel) {
+    if (!sel) return false;
     var mb = r.membros || [];
-    for (var i = 0; i < mb.length; i++) {
-      if (String(mb[i] || '').trim().toUpperCase() === alvo) return true;
+    var i, m;
+    var mat = String(sel.matricula || '').trim();
+    if (mat) {
+      for (i = 0; i < mb.length; i++) {
+        m = mb[i];
+        if (m && String(m.matricula || '').trim() === mat) return true;
+      }
+    }
+    var alvo = normNomeMilitar_(sel.nome || '');
+    if (!alvo) return false;
+    var eq = String(r.equipe || '').replace(/^Comandante:\s*/i, '');
+    if (normNomeMilitar_(eq) === alvo) return true;
+    for (i = 0; i < mb.length; i++) {
+      m = mb[i];
+      var nm = (m && typeof m === 'object') ? m.nome : m;
+      if (normNomeMilitar_(nm) === alvo) return true;
     }
     return false;
   }
   function passaFiltroCartao_(chave) {
     var f = window.P4_FILTRO_CARTAO;
     if (!f) return true;
-    var alvo = String(f.comandante || '').trim().toUpperCase();
+    var sel = selMilitarFiltro_();
     var dataAlvo = f.data || '';
-    if (!alvo && !dataAlvo) return true;
+    if (!sel && !dataAlvo) return true;
     var hist = emHistorico[chave] || [];
     for (var i = 0; i < hist.length; i++) {
       if ((!dataAlvo || hist[i].data === dataAlvo) &&
-          (!alvo || militarCasaCartao_(hist[i], alvo))) return true;
+          (!sel || militarCasaCartao_(hist[i], sel))) return true;
     }
     var curso = window.P4_CARTAO_EM_CURSO || [];
     for (var j = 0; j < curso.length; j++) {
       var it = curso[j];
       if ((it.fonte + ':' + it.codigo) !== chave) continue;
-      /* Cartão em montagem não tem membros: casa só pelo comandante. */
+      /* Cartão em montagem não tem membros: casa só pelo nome
+         normalizado do comandante do item. */
       if ((!dataAlvo || it.data === dataAlvo) &&
-          (!alvo || String(it.comandante || '').trim().toUpperCase() === alvo)) return true;
+          (!sel || normNomeMilitar_(it.comandante) === normNomeMilitar_(sel.nome))) return true;
     }
     return false;
   }
@@ -194,14 +303,15 @@
     var bar = document.getElementById('filtroCartaoBar');
     if (!bar) return;
     var f = window.P4_FILTRO_CARTAO;
-    if (!f || (!f.data && !f.comandante)) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    if (!f || (!f.data && !f.comandante && !f.matricula)) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = 'block';
+    var nomeMil = rotuloMilitarFiltro_(selMilitarFiltro_());
     var texto;
-    if (f.data && f.comandante) {
-      texto = esc(dataBR_(f.data)) + ' · ' + esc(f.comandante) +
+    if (f.data && nomeMil) {
+      texto = esc(dataBR_(f.data)) + ' · ' + esc(nomeMil) +
         ' — o mapa mostra só as demandas dele.';
-    } else if (f.comandante) {
-      texto = esc(f.comandante) + ' (todas as datas)' +
+    } else if (nomeMil) {
+      texto = esc(nomeMil) + ' (todas as datas)' +
         ' — o mapa mostra só as demandas dele.';
     } else {
       texto = esc(dataBR_(f.data)) + ' (todos os militares)' +
@@ -222,9 +332,9 @@
   };
   /* Seletores do filtro de cartão no menu do mapa (pedido de Titu,
      22/12/2026; fluxo Militar → Data igual ao app em 23/12/2026):
-     select do militar (todos os que já participaram de cartão —
-     comandante e demais membros da equipe, desde a v47) + painel
-     de data (input date — a lista de datas cresceria o ano todo,
+     select do militar (desde a v48, TODOS os militares do efetivo
+     dos GPs — não só quem já participou de cartão) + painel de
+     data (input date — a lista de datas cresceria o ano todo,
      decisão de 23/12/2026). Os cartões vêm dos salvos
      (EM_ATENDIMENTO, sem corte de data) e o filtro é o mesmo do
      painel de Gestão — os dois lugares ficam sincronizados. */
@@ -242,69 +352,116 @@
     var dm = p.length === 3 ? p[2] + '-' + p[1] : String(data || '');
     return nomeCartaoFiltro_(comandante) + ' ' + dm;
   }
-  /* Militares que já participaram de cartão: UNIÃO dos comandantes
-     com os demais membros das equipes (campo membros da API v67;
-     sem ele, a entrada só tem o comandante), distintos por nome
-     (case-insensitive) e em ordem alfabética. O valor da opção é o
-     nome de casamento: pro comandante, o nome sem o prefixo (como
-     veio no campo equipe); pro membro, o nome exatamente como veio
-     em membros. O rótulo do comandante usa o padrão "CMD SGT NOME"
-     (nomeCartaoFiltro_); o dos demais militares é o nome como veio,
-     em maiúsculas — sem inventar graduação. */
-  function montarSelectMilitarCartao_(desejado) {
+  /* Opções do select de militar. Com o efetivo carregado (v48):
+     TODOS os militares dos GPs visíveis, em ordem alfabética pelo
+     nome; o valor da opção é a MATRÍCULA e o rótulo é "pg nome"
+     como cadastrado no efetivo (sem prefixo "CMD", sem inventar
+     nada). Nome que existe em mais de um GP ganha o sufixo
+     " • GP" no rótulo, pra desambiguar as opções.
+     Sem o efetivo (falha ou vazio na carga), volta o modo da v47:
+     união de comandantes e membros dos cartões, valor = nome;
+     rótulo do comandante no padrão "CMD SGT NOME"
+     (nomeCartaoFiltro_) e o dos demais militares como veio, em
+     maiúsculas. A seleção é preservada por matrícula; sem
+     matrícula (filtro vindo do painel, só com o nome), pelo nome
+     normalizado. */
+  function montarSelectMilitarCartao_(selDes) {
     var sel = document.getElementById('selCartaoMilitar');
     if (!sel) return;
-    var cmds = {};
-    Object.keys(emHistorico).forEach(function (ch) {
-      (emHistorico[ch] || []).forEach(function (r) {
-        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
-        if (cmd) cmds[cmd.toUpperCase()] = cmd;
+    var opcoes = [];
+    if (p4EfetivoFiltro.length) {
+      var gpsPorNome = {};
+      p4EfetivoFiltro.forEach(function (m) {
+        var k = normNomeMilitar_(m.nome);
+        if (!gpsPorNome[k]) gpsPorNome[k] = {};
+        gpsPorNome[k][String(m.gp || '')] = true;
       });
-    });
-    var vistos = {};
-    Object.keys(emHistorico).forEach(function (ch) {
-      (emHistorico[ch] || []).forEach(function (r) {
-        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
-        if (cmd) {
-          var kc = cmd.toUpperCase();
-          if (!vistos[kc]) vistos[kc] = { valor: cmd, rotulo: nomeCartaoFiltro_(cmd) };
+      p4EfetivoFiltro.forEach(function (m) {
+        var rotulo = (String(m.pg || '') + ' ' + m.nome).trim();
+        if (Object.keys(gpsPorNome[normNomeMilitar_(m.nome)] || {}).length > 1) {
+          rotulo += ' • ' + String(m.gp || '');
         }
-        (r.membros || []).forEach(function (m) {
-          var nome = String(m || '').trim();
-          if (!nome) return;
-          var km = nome.toUpperCase();
-          if (vistos[km]) return;
-          if (cmds[km]) vistos[km] = { valor: cmds[km], rotulo: nomeCartaoFiltro_(cmds[km]) };
-          else vistos[km] = { valor: nome, rotulo: nome.toUpperCase() };
+        var mat = String(m.matricula || '');
+        opcoes.push({ valor: mat || ('#' + normNomeMilitar_(m.nome)), matricula: mat,
+          nome: m.nome, rotulo: rotulo });
+      });
+    } else {
+      var cmds = {};
+      Object.keys(emHistorico).forEach(function (ch) {
+        (emHistorico[ch] || []).forEach(function (r) {
+          var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+          if (cmd) cmds[normNomeMilitar_(cmd)] = cmd;
         });
       });
+      var vistos = {};
+      Object.keys(emHistorico).forEach(function (ch) {
+        (emHistorico[ch] || []).forEach(function (r) {
+          var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+          if (cmd) {
+            var kc = normNomeMilitar_(cmd);
+            if (!vistos[kc]) vistos[kc] = { valor: cmd, matricula: '', nome: cmd, rotulo: nomeCartaoFiltro_(cmd) };
+          }
+          (r.membros || []).forEach(function (m) {
+            var nome = String((m && typeof m === 'object') ? (m.nome || '') : (m || '')).trim();
+            if (!nome) return;
+            var km = normNomeMilitar_(nome);
+            if (!km || vistos[km]) return;
+            if (cmds[km]) vistos[km] = { valor: cmds[km], matricula: '', nome: cmds[km], rotulo: nomeCartaoFiltro_(cmds[km]) };
+            else vistos[km] = { valor: nome, matricula: '', nome: nome, rotulo: nome.toUpperCase() };
+          });
+        });
+      });
+      opcoes = Object.keys(vistos).map(function (k) { return vistos[k]; });
+    }
+    opcoes.sort(function (a, b) {
+      var x = String(a.nome || '').toUpperCase(), y = String(b.nome || '').toUpperCase();
+      return x < y ? -1 : (x > y ? 1 : 0);
     });
-    var lista = Object.keys(vistos).map(function (k) { return vistos[k]; });
-    lista.sort(function (a, b) {
-      var x = a.valor.toUpperCase(), y = b.valor.toUpperCase();
-      return x < y ? -1 : 1;
-    });
+    p4OpcoesMilitarFiltro = opcoes;
     sel.innerHTML = '';
     var op0 = document.createElement('option');
     op0.value = '';
     op0.textContent = 'Todos os militares';
     sel.appendChild(op0);
-    lista.forEach(function (it) {
+    opcoes.forEach(function (it) {
       var op = document.createElement('option');
       op.value = it.valor;
       op.textContent = it.rotulo;
       sel.appendChild(op);
     });
-    /* Preserva a seleção se o militar ainda estiver nas opções
-       (casamento case-insensitive: usa a forma canônica da opção). */
-    var des = String(desejado || '').trim().toUpperCase();
-    var canon = '';
-    if (des) {
-      for (var i = 0; i < lista.length; i++) {
-        if (lista[i].valor.toUpperCase() === des) { canon = lista[i].valor; break; }
+    /* Preserva a seleção: por matrícula quando ela existe; senão,
+       pelo nome normalizado (forma canônica da opção). */
+    var valorSel = '';
+    if (selDes) {
+      if (selDes.matricula) {
+        for (var i = 0; i < opcoes.length; i++) {
+          if (opcoes[i].matricula && opcoes[i].matricula === String(selDes.matricula)) { valorSel = opcoes[i].valor; break; }
+        }
+      }
+      if (!valorSel && selDes.nome) {
+        var alvo = normNomeMilitar_(selDes.nome);
+        if (alvo) {
+          for (var j = 0; j < opcoes.length; j++) {
+            if (normNomeMilitar_(opcoes[j].nome) === alvo) { valorSel = opcoes[j].valor; break; }
+          }
+        }
       }
     }
-    sel.value = canon;
+    sel.value = valorSel;
+  }
+  /* Militar escolhido no select do menu, como {matricula, nome}
+     (null = "Todos os militares"). No modo efetivo o valor da
+     opção é a matrícula; no modo cartões (v47), é o nome. */
+  function selMilitarDoSelect_() {
+    var sm = document.getElementById('selCartaoMilitar');
+    if (!sm || !sm.value) return null;
+    for (var i = 0; i < p4OpcoesMilitarFiltro.length; i++) {
+      if (p4OpcoesMilitarFiltro[i].valor === sm.value) {
+        var op = p4OpcoesMilitarFiltro[i];
+        return { matricula: op.matricula || '', nome: op.nome || '' };
+      }
+    }
+    return { matricula: '', nome: sm.value };
   }
   /* Aviso "sem cartão": com data escolhida no painel, confere se
      existe cartão (salvo no EM_ATENDIMENTO ou em montagem no
@@ -314,9 +471,8 @@
   function atualizarAvisoCartaoData_() {
     var div = document.getElementById('cartaoDataAviso');
     if (!div) return;
-    var sm = document.getElementById('selCartaoMilitar');
     var inp = document.getElementById('inpCartaoData');
-    var mil = sm ? String(sm.value || '').trim().toUpperCase() : '';
+    var sel = selMilitarDoSelect_();
     var dat = inp ? (inp.value || '') : '';
     var mostrar = '';
     if (dat) {
@@ -325,29 +481,29 @@
         if (achou) return;
         (emHistorico[ch] || []).forEach(function (r) {
           if (achou || r.data !== dat) return;
-          if (!mil || militarCasaCartao_(r, mil)) achou = true;
+          if (!sel || militarCasaCartao_(r, sel)) achou = true;
         });
       });
       if (!achou) {
         (window.P4_CARTAO_EM_CURSO || []).forEach(function (it) {
           if (achou || it.data !== dat) return;
-          if (!mil || String(it.comandante || '').trim().toUpperCase() === mil) achou = true;
+          if (!sel || normNomeMilitar_(it.comandante) === normNomeMilitar_(sel.nome)) achou = true;
         });
       }
-      if (!achou) mostrar = mil ? 'Sem cartão dele nessa data.' : 'Sem cartão nessa data.';
+      if (!achou) mostrar = sel ? 'Sem cartão dele nessa data.' : 'Sem cartão nessa data.';
     }
     div.textContent = mostrar;
     div.style.display = mostrar ? 'block' : 'none';
   }
   /* Remonta o menu do filtro refletindo o window.P4_FILTRO_CARTAO
-     atual: o select do militar preserva quem ainda existe nas
-     opções (o que sumiu volta pra '') e o painel de data recebe a
-     data do filtro ('' = sem data). O filtro em si não é tocado
-     aqui — quem muda o filtro é o change dos controles, o painel
-     de Gestão ou o p4DesligarFiltroCartao. */
+     atual: o select do militar preserva a seleção (por matrícula;
+     filtro vindo do painel, só com o nome, resolve pelo efetivo) e
+     o painel de data recebe a data do filtro ('' = sem data). O
+     filtro em si não é tocado aqui — quem muda o filtro é o change
+     dos controles, o painel de Gestão ou o p4DesligarFiltroCartao. */
   function montarFiltroCartao_() {
     var f = window.P4_FILTRO_CARTAO;
-    montarSelectMilitarCartao_(f ? (f.comandante || '') : '');
+    montarSelectMilitarCartao_(f ? selMilitarFiltro_() : null);
     var inp = document.getElementById('inpCartaoData');
     if (inp) inp.value = f ? (f.data || '') : '';
     atualizarAvisoCartaoData_();
@@ -377,21 +533,28 @@
           if (r.fonte && r.codigo) {
             var ch = r.fonte + ':' + r.codigo;
             if (!emHistorico[ch]) emHistorico[ch] = [];
-            /* Membros da equipe do cartão (API v67): a linha pode
-               trazer r.membros com todos os militares da equipe,
-               comandante incluído. Sem o campo (API anterior ou
-               v67 ainda fora do ar), a entrada guarda só o
-               comandante — o filtro por militar funciona como
-               antes até a API nova entrar. */
+            /* Membros da equipe do cartão: desde a API v68,
+               r.membros é um array de objetos {nome, matricula}
+               com todos os militares da equipe, comandante
+               incluído. No formato antigo (v67, strings), cada
+               string vira {nome, matricula: ''} — o casamento por
+               matrícula só acende com a v68 no ar. Sem o campo ou
+               com a lista vazia, a entrada guarda só o comandante
+               e o filtro por militar funciona como antes. */
             var cmdR = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
             var mb = [];
             if (Array.isArray(r.membros)) {
               r.membros.forEach(function (m) {
-                var nm = String(m || '').trim();
-                if (nm) mb.push(nm);
+                if (m && typeof m === 'object') {
+                  var nm = String(m.nome || '').trim();
+                  if (nm) mb.push({ nome: nm, matricula: String(m.matricula || '').trim() });
+                } else {
+                  var ns = String(m || '').trim();
+                  if (ns) mb.push({ nome: ns, matricula: '' });
+                }
               });
             }
-            if (!mb.length && cmdR) mb = [cmdR];
+            if (!mb.length && cmdR) mb = [{ nome: cmdR, matricula: '' }];
             r.membros = mb;
             emHistorico[ch].push(r);
           }
@@ -1169,11 +1332,18 @@
     if (e.key === 'Enter') buscar();
   });
   function aplicarFiltroCartaoMenu_() {
-    var sm = document.getElementById('selCartaoMilitar');
     var inp = document.getElementById('inpCartaoData');
-    var mil = sm ? sm.value : '';
+    var sel = selMilitarDoSelect_();
     var dat = inp ? inp.value : '';
-    window.P4_FILTRO_CARTAO = (mil || dat) ? { data: dat, comandante: mil } : null;
+    /* O campo comandante segue preenchido (com o nome) porque o
+       painel de Gestão o lê; matricula e nome são os campos novos
+       da v48, derivados da opção escolhida. */
+    window.P4_FILTRO_CARTAO = (sel || dat) ? {
+      data: dat,
+      comandante: sel ? sel.nome : '',
+      matricula: sel ? sel.matricula : '',
+      nome: sel ? sel.nome : ''
+    } : null;
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
     atualizarBarraFiltroCartao_();
     if (grupSelecionado) desenhar(false);
@@ -1862,6 +2032,7 @@
     carregarOficiosPins();
     carregarDenDduMapa();
     carregarEmAtendimento();
+    carregarEfetivoFiltro_();
   }
 
   function ligarToggle(btnId, corpoId) {
