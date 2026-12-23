@@ -1255,6 +1255,7 @@
     if (window.P4_FILTRO_CARTAO) {
       window.P4_FILTRO_CARTAO = null;
       sincronizarBotaoFiltroCartao_();
+      if (window.P4_sincronizarFiltroCartaoMenu) window.P4_sincronizarFiltroCartaoMenu();
       if (msg) msg.textContent = 'Filtro do mapa desligado.';
       return;
     }
@@ -1265,6 +1266,7 @@
     }
     window.P4_FILTRO_CARTAO = { data: data, comandante: cmd };
     sincronizarBotaoFiltroCartao_();
+    if (window.P4_sincronizarFiltroCartaoMenu) window.P4_sincronizarFiltroCartaoMenu();
     if (msg) msg.textContent = 'Filtro ligado: na página Demandas, o mapa mostra só as demandas de ' + cmd + ' em ' + dataBR(data) + ' (cartão salvo e lista em montagem). Desligue ao terminar.';
   });
   ['cData', 'cComandante'].forEach(function (id) {
@@ -1279,6 +1281,7 @@
         if (msg) msg.textContent = 'Filtro do mapa desligado (data/comandante incompletos).';
       }
       sincronizarBotaoFiltroCartao_();
+      if (window.P4_sincronizarFiltroCartaoMenu) window.P4_sincronizarFiltroCartaoMenu();
     });
   });
   function carregarOperacoesCartao() {

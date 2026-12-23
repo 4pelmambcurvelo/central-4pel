@@ -141,27 +141,33 @@
     var dias = Math.round((hoje - dt) / 86400000);
     return dias >= 0 && dias <= 7;
   }
-  /* Filtro temporário do cartão programa (pedido de Titu, 22/12/2026):
-     ligado no painel do cartão (Gestão), guarda data+comandante em
-     window.P4_FILTRO_CARTAO; o mapa passa a mostrar só as demandas
-     daquela data e daquele comandante — vindas dos cartões salvos
-     (EM_ATENDIMENTO) ou da lista em montagem no painel
-     (window.P4_CARTAO_EM_CURSO). */
+  /* Filtro do cartão programa (pedido de Titu, 22/12/2026; fluxo
+     Militar → Data igual ao do app de campo em 23/12/2026): guarda
+     data+comandante em window.P4_FILTRO_CARTAO; data '' = qualquer
+     data e comandante '' = qualquer militar — o filtro está ativo
+     quando o objeto existe e pelo menos um dos dois está preenchido.
+     O mapa passa a mostrar só as demandas que casam — vindas dos
+     cartões salvos (EM_ATENDIMENTO, sem corte de data: o filtro não
+     expira) ou da lista em montagem no painel
+     (window.P4_CARTAO_EM_CURSO). Ligado pelo menu do mapa (selects
+     Militar/Data) ou pelo painel do cartão (Gestão), sincronizados. */
   function passaFiltroCartao_(chave) {
     var f = window.P4_FILTRO_CARTAO;
     if (!f) return true;
     var alvo = String(f.comandante || '').trim().toUpperCase();
+    var dataAlvo = f.data || '';
+    if (!alvo && !dataAlvo) return true;
     var hist = emHistorico[chave] || [];
     for (var i = 0; i < hist.length; i++) {
       var eq = String(hist[i].equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
-      if (hist[i].data === f.data && eq === alvo) return true;
+      if ((!dataAlvo || hist[i].data === dataAlvo) && (!alvo || eq === alvo)) return true;
     }
     var curso = window.P4_CARTAO_EM_CURSO || [];
     for (var j = 0; j < curso.length; j++) {
       var it = curso[j];
-      if (it.data === f.data &&
-          String(it.comandante || '').trim().toUpperCase() === alvo &&
-          (it.fonte + ':' + it.codigo) === chave) return true;
+      if ((it.fonte + ':' + it.codigo) !== chave) continue;
+      if ((!dataAlvo || it.data === dataAlvo) &&
+          (!alvo || String(it.comandante || '').trim().toUpperCase() === alvo)) return true;
     }
     return false;
   }
@@ -169,65 +175,121 @@
     var bar = document.getElementById('filtroCartaoBar');
     if (!bar) return;
     var f = window.P4_FILTRO_CARTAO;
-    if (!f) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    if (!f || (!f.data && !f.comandante)) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = 'block';
-    bar.innerHTML = '<b>Filtro do cartão programa ativo:</b> ' + esc(dataBR_(f.data)) + ' · ' + esc(f.comandante) +
-      ' — o mapa mostra só as demandas dele. <button class="acao" onclick="p4DesligarFiltroCartao()">Desligar filtro</button>';
+    var texto;
+    if (f.data && f.comandante) {
+      texto = esc(dataBR_(f.data)) + ' · ' + esc(f.comandante) +
+        ' — o mapa mostra só as demandas dele.';
+    } else if (f.comandante) {
+      texto = esc(f.comandante) + ' (todas as datas)' +
+        ' — o mapa mostra só as demandas dele.';
+    } else {
+      texto = esc(dataBR_(f.data)) + ' (todos os militares)' +
+        ' — o mapa mostra só as demandas dessa data.';
+    }
+    bar.innerHTML = '<b>Filtro do cartão programa ativo:</b> ' + texto +
+      ' <button class="acao" onclick="p4DesligarFiltroCartao()">Desligar filtro</button>';
   }
   window.p4DesligarFiltroCartao = function () {
     window.P4_FILTRO_CARTAO = null;
-    var sf = document.getElementById('selCartaoFiltro');
-    if (sf) sf.value = '';
+    var sm = document.getElementById('selCartaoMilitar');
+    if (sm) sm.value = '';
+    montarSelectDataCartao_('', '');
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
     desenhar(false);
   };
-  /* Seletor de cartão no menu do mapa (pedido de Titu, 22/12/2026):
-     lista os cartões salvos (EM_ATENDIMENTO) como "CMD SGT NOME
-     DD-MM"; escolher um liga o mesmo filtro temporário do painel
-     de Gestão — os dois ficam sincronizados. */
-  function rotuloCartaoFiltro_(data, comandante) {
+  /* Seletores do filtro de cartão no menu do mapa (pedido de Titu,
+     22/12/2026; fluxo Militar → Data igual ao app em 23/12/2026):
+     dois selects — primeiro o militar (comandante), depois as datas
+     dos cartões dele. Os cartões vêm dos salvos (EM_ATENDIMENTO, sem
+     corte de data) e o filtro é o mesmo do painel de Gestão — os
+     dois lugares ficam sincronizados. */
+  function nomeCartaoFiltro_(comandante) {
     var t = String(comandante || '').split(/\s+/).filter(Boolean);
     var iPm = t.indexOf('PM');
     var pg = iPm >= 0 ? t.slice(0, iPm) : [];
     var nome = iPm >= 0 ? t.slice(iPm + 1) : t;
     var abrev = pg.filter(function (x) { return x !== 'PM' && !/º/.test(x); })
       .map(function (x) { return x.toUpperCase(); }).join(' ');
+    return 'CMD ' + (abrev ? abrev + ' ' : '') + nome.join(' ').toUpperCase();
+  }
+  function rotuloCartaoFiltro_(data, comandante) {
     var p = String(data || '').split('-');
     var dm = p.length === 3 ? p[2] + '-' + p[1] : String(data || '');
-    return 'CMD ' + (abrev ? abrev + ' ' : '') + nome.join(' ').toUpperCase() + ' ' + dm;
+    return nomeCartaoFiltro_(comandante) + ' ' + dm;
   }
-  function montarFiltroCartao_() {
-    var sel = document.getElementById('selCartaoFiltro');
-    if (!sel) return;
-    var vistos = {};
+  /* Cartões salvos agrupados: { comandante: { dataISO: true } }. */
+  function cartoesSalvosCartao_() {
+    var porCmd = {};
     Object.keys(emHistorico).forEach(function (ch) {
       (emHistorico[ch] || []).forEach(function (r) {
         var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
         if (!r.data || !cmd) return;
-        vistos[r.data + '|' + cmd] = { data: r.data, comandante: cmd };
+        if (!porCmd[cmd]) porCmd[cmd] = {};
+        porCmd[cmd][r.data] = true;
       });
     });
-    var lista = Object.keys(vistos).map(function (k) { return vistos[k]; });
-    lista.sort(function (a, b) {
-      if (a.data !== b.data) return a.data < b.data ? 1 : -1;
-      return a.comandante < b.comandante ? -1 : 1;
-    });
-    var atual = window.P4_FILTRO_CARTAO
-      ? window.P4_FILTRO_CARTAO.data + '|' + window.P4_FILTRO_CARTAO.comandante : '';
+    return porCmd;
+  }
+  function montarSelectMilitarCartao_(desejado) {
+    var sel = document.getElementById('selCartaoMilitar');
+    if (!sel) return;
+    var porCmd = cartoesSalvosCartao_();
+    var lista = Object.keys(porCmd).sort(function (a, b) { return a < b ? -1 : 1; });
     sel.innerHTML = '';
     var op0 = document.createElement('option');
     op0.value = '';
-    op0.textContent = 'Todos (sem filtro)';
+    op0.textContent = 'Todos os militares';
     sel.appendChild(op0);
-    lista.forEach(function (c) {
+    lista.forEach(function (cmd) {
       var op = document.createElement('option');
-      op.value = c.data + '|' + c.comandante;
-      op.textContent = rotuloCartaoFiltro_(c.data, c.comandante);
+      op.value = cmd;
+      op.textContent = nomeCartaoFiltro_(cmd);
       sel.appendChild(op);
     });
-    sel.value = atual;
-    if (sel.value !== atual) sel.value = '';
+    sel.value = desejado || '';
+    if (sel.value !== (desejado || '')) sel.value = '';
   }
+  function montarSelectDataCartao_(militar, desejada) {
+    var sel = document.getElementById('selCartaoData');
+    if (!sel) return;
+    var porCmd = cartoesSalvosCartao_();
+    var datas = {};
+    if (militar) {
+      datas = porCmd[militar] || {};
+    } else {
+      Object.keys(porCmd).forEach(function (cmd) {
+        Object.keys(porCmd[cmd]).forEach(function (d) { datas[d] = true; });
+      });
+    }
+    var lista = Object.keys(datas).sort(function (a, b) { return a < b ? 1 : -1; });
+    sel.innerHTML = '';
+    var op0 = document.createElement('option');
+    op0.value = '';
+    op0.textContent = 'Todas as datas';
+    sel.appendChild(op0);
+    lista.forEach(function (d) {
+      var op = document.createElement('option');
+      op.value = d;
+      op.textContent = dataBR_(d);
+      sel.appendChild(op);
+    });
+    sel.value = desejada || '';
+    if (sel.value !== (desejada || '')) sel.value = '';
+  }
+  /* Remonta os dois selects refletindo o window.P4_FILTRO_CARTAO
+     atual: preserva militar/data que ainda existem nas opções; o
+     que sumiu volta pra '' no select (o filtro em si não é tocado
+     aqui — quem muda o filtro é o change dos selects, o painel de
+     Gestão ou o p4DesligarFiltroCartao). */
+  function montarFiltroCartao_() {
+    var f = window.P4_FILTRO_CARTAO;
+    montarSelectMilitarCartao_(f ? (f.comandante || '') : '');
+    var selM = document.getElementById('selCartaoMilitar');
+    montarSelectDataCartao_(selM ? selM.value : '', f ? (f.data || '') : '');
+  }
+  window.P4_sincronizarFiltroCartaoMenu = function () { montarFiltroCartao_(); };
   function historicoHtml_(chave) {
     var hs = emHistorico[chave] || [];
     if (!hs.length) return '';
@@ -1027,16 +1089,23 @@
   document.getElementById('busca').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') buscar();
   });
-  document.getElementById('selCartaoFiltro').addEventListener('change', function () {
-    var v = this.value;
-    if (!v) {
-      window.P4_FILTRO_CARTAO = null;
-    } else {
-      var ix = v.indexOf('|');
-      window.P4_FILTRO_CARTAO = { data: v.slice(0, ix), comandante: v.slice(ix + 1) };
-    }
+  function aplicarFiltroCartaoMenu_() {
+    var sm = document.getElementById('selCartaoMilitar');
+    var sd = document.getElementById('selCartaoData');
+    var mil = sm ? sm.value : '';
+    var dat = sd ? sd.value : '';
+    window.P4_FILTRO_CARTAO = (mil || dat) ? { data: dat, comandante: mil } : null;
     if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
+    atualizarBarraFiltroCartao_();
     if (grupSelecionado) desenhar(false);
+  }
+  document.getElementById('selCartaoMilitar').addEventListener('change', function () {
+    var sd = document.getElementById('selCartaoData');
+    montarSelectDataCartao_(this.value, sd ? sd.value : '');
+    aplicarFiltroCartaoMenu_();
+  });
+  document.getElementById('selCartaoData').addEventListener('change', function () {
+    aplicarFiltroCartaoMenu_();
   });
   document.getElementById('selSituacao').addEventListener('change', function () {
     var avS = document.getElementById('aviso');
