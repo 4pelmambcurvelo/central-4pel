@@ -114,6 +114,71 @@
     });
     return m;
   }
+  function marcadorFinalizadoSemLocal_(latBase, lngBase, htmlPopupStr) {
+    var i = semLocalSeq++;
+    var lat = latBase + (i % 5) * 0.0035, lng = lngBase + Math.floor(i / 5) * 0.0035;
+    var m = L.circleMarker([lat, lng], {
+      radius: 8, color: '#ffffff', weight: 1.5, fillColor: '#2E7A4F', fillOpacity: 0.9
+    });
+    m.bindPopup(htmlPopupStr + '<div style="margin-top:5px"><b>Finalizada e sem localização definida.</b></div>', { maxWidth: 320 });
+    return m;
+  }
+  /* Finalizada sem local fica visível por 7 dias (regra de Titu,
+     22/12/2026); depois some da visão sem local. Sem data legível,
+     mostra — nada some em silêncio. */
+  function finalizadaRecente_(str) {
+    if (!str) return true;
+    var t = String(str).trim();
+    var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    var dt = null;
+    if (m) dt = new Date(+m[1], +m[2] - 1, +m[3]);
+    else {
+      m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (m) dt = new Date(+m[3], +m[2] - 1, +m[1]);
+    }
+    if (!dt || isNaN(dt.getTime())) return true;
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var dias = Math.round((hoje - dt) / 86400000);
+    return dias >= 0 && dias <= 7;
+  }
+  /* Filtro temporário do cartão programa (pedido de Titu, 22/12/2026):
+     ligado no painel do cartão (Gestão), guarda data+comandante em
+     window.P4_FILTRO_CARTAO; o mapa passa a mostrar só as demandas
+     daquela data e daquele comandante — vindas dos cartões salvos
+     (EM_ATENDIMENTO) ou da lista em montagem no painel
+     (window.P4_CARTAO_EM_CURSO). */
+  function passaFiltroCartao_(chave) {
+    var f = window.P4_FILTRO_CARTAO;
+    if (!f) return true;
+    var alvo = String(f.comandante || '').trim().toUpperCase();
+    var hist = emHistorico[chave] || [];
+    for (var i = 0; i < hist.length; i++) {
+      var eq = String(hist[i].equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
+      if (hist[i].data === f.data && eq === alvo) return true;
+    }
+    var curso = window.P4_CARTAO_EM_CURSO || [];
+    for (var j = 0; j < curso.length; j++) {
+      var it = curso[j];
+      if (it.data === f.data &&
+          String(it.comandante || '').trim().toUpperCase() === alvo &&
+          (it.fonte + ':' + it.codigo) === chave) return true;
+    }
+    return false;
+  }
+  function atualizarBarraFiltroCartao_() {
+    var bar = document.getElementById('filtroCartaoBar');
+    if (!bar) return;
+    var f = window.P4_FILTRO_CARTAO;
+    if (!f) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    bar.style.display = 'block';
+    bar.innerHTML = '<b>Filtro do cartão programa ativo:</b> ' + esc(dataBR_(f.data)) + ' · ' + esc(f.comandante) +
+      ' — o mapa mostra só as demandas dele. <button class="acao" onclick="p4DesligarFiltroCartao()">Desligar filtro</button>';
+  }
+  window.p4DesligarFiltroCartao = function () {
+    window.P4_FILTRO_CARTAO = null;
+    if (window.P4_sincronizarBotaoFiltroCartao) window.P4_sincronizarBotaoFiltroCartao();
+    desenhar(false);
+  };
   function historicoHtml_(chave) {
     var hs = emHistorico[chave] || [];
     if (!hs.length) return '';
@@ -433,6 +498,7 @@
   }
 
   function desenhar(ajustarMapa) {
+    atualizarBarraFiltroCartao_();
     mapa.invalidateSize();
     camadaPontos.clearLayers();
     camadaPoligonal.clearLayers();
@@ -454,6 +520,7 @@
       if (sit === 'semlocal') return;
       if (grupSelecionado !== 'TODOS' && p.grupamento !== grupSelecionado) return;
       if (!anosSel[p.ano || '']) return;
+      if (!passaFiltroCartao_('MC:' + p.geocod)) return;
       var eaMc = emAnd_('MC:' + p.geocod);
       if (sit === 'pendentes' && (p.atendido || eaMc)) return;
       if (sit === 'andamento' && (p.atendido || !eaMc)) return;
@@ -523,11 +590,11 @@
       var contaB = (vDem === '' || vDem === 'todas' || vDem === 'balcao');
       var contaO = (vDem === '' || vDem === 'todas' || vDem === 'mppj');
       var contaD = (vDem === '' || vDem === 'todas' || vDem === 'denddu');
-      if (contaB) balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && b.status !== 'Atendida') nSem++; });
+      if (contaB) balcaoItens.forEach(function (b) { if ((grupSelecionado === 'TODOS' || b.gp === grupSelecionado) && balcaoSemLocal_(b) && (b.status !== 'Atendida' || finalizadaRecente_(b.dataAtendimento))) nSem++; });
       if (contaO) oficiosItens.forEach(function (o) { if ((grupSelecionado === 'TODOS' || o.gp === grupSelecionado) && oficioSemLocal_(o) && o.status !== 'Concluído') nSem++; });
-      if (contaD) denDduItens.forEach(function (d) { if ((grupSelecionado === 'TODOS' || d.gp === grupSelecionado) && denDduSemLocal_(d) && d.status !== 'FINALIZADA') nSem++; });
+      if (contaD) denDduItens.forEach(function (d) { if ((grupSelecionado === 'TODOS' || d.gp === grupSelecionado) && denDduSemLocal_(d) && (d.status !== 'FINALIZADA' || finalizadaRecente_(d.finalizadaEm))) nSem++; });
       document.getElementById('contador').innerHTML =
-        '<span style="color:#616161"><b>' + nSem + ' demandas sem localização</b></span> — arraste os pinos cinza para o local certo';
+        '<span style="color:#616161"><b>' + nSem + ' demandas sem localização</b></span> — pinos cinza: arraste para o local certo · pinos verdes: finalizadas';
     }
 
     if (ajustarMapa && exibidos.length) {
@@ -848,11 +915,6 @@
       var selD = document.getElementById('selDemandas');
       if (selD && selD.value !== 'todas' && selD.value !== 'balcao') { selD.value = 'balcao'; aplicarTipoDemanda(); }
       if (grupSelecionado !== 'TODOS' && bAch.gp !== grupSelecionado) selecionarGrupamento(bAch.gp, false);
-      if (balcaoSemLocal_(bAch) && bAch.status === 'Atendida') {
-        aviso.textContent = 'A denúncia ' + bAch.protocolo + ' está atendida e sem localização definida.';
-        aviso.style.display = 'block';
-        return;
-      }
       if (balcaoSemLocal_(bAch) && situacaoFiltro() !== 'semlocal') {
         document.getElementById('selSituacao').value = 'semlocal';
         desenhar(false);
@@ -1304,11 +1366,20 @@
     var itens = balcaoItens.filter(function (b) {
       return grupSelecionado === 'TODOS' || b.gp === grupSelecionado;
     });
+    itens = itens.filter(function (b) { return passaFiltroCartao_('BALCÃO:' + b.protocolo); });
     var sitB = situacaoFiltro();
     if (sitB === 'semlocal') {
-      itens.filter(function (b) { return balcaoSemLocal_(b) && b.status !== 'Atendida'; }).forEach(function (b) {
+      itens.filter(function (b) { return balcaoSemLocal_(b); }).forEach(function (b) {
         var sd = SEDES[b.gp];
         if (!sd) return;
+        if (b.status === 'Atendida') {
+          if (!finalizadaRecente_(b.dataAtendimento)) return;
+          var mfB = marcadorFinalizadoSemLocal_(sd[0], sd[1], htmlPopupBalcao(b, sd[0], sd[1], 'SEDE'));
+          mfB._demanda = { tipo: 'BALCAO', chave: b.protocolo, gp: b.gp };
+          mfB.addTo(camadaBalcao);
+          marcadoresBalcao[b.protocolo] = mfB;
+          return;
+        }
         registrarCartaoMapa('BALCAO:' + b.protocolo, {
           fonte: 'BALCÃO', codigo: b.protocolo, gp: b.gp || '', municipio: b.municipio || '',
           endereco: b.endereco || '', assunto: b.assunto || '',
@@ -1725,6 +1796,7 @@
       oficiosItens.forEach(function (o) {
         if (grupSelecionado !== 'TODOS' && o.gp !== grupSelecionado) return;
         if (!oficioSemLocal_(o)) return;
+        if (!passaFiltroCartao_('OFÍCIO:' + o.numero)) return;
         if (o.status === 'Concluído') return;
         var sd = SEDES[o.gp];
         if (!sd) return;
@@ -1744,6 +1816,7 @@
     var sitO = situacaoFiltro();
     oficiosItens.forEach(function (o) {
       if (grupSelecionado !== 'TODOS' && o.gp !== grupSelecionado) return;
+      if (!passaFiltroCartao_('OFÍCIO:' + o.numero)) return;
       if (sitO === 'pendentes' && (o.status === 'Concluído' || emAnd_('OFÍCIO:' + o.numero))) return;
       if (sitO === 'andamento' && (o.status === 'Concluído' || !emAnd_('OFÍCIO:' + o.numero))) return;
       if (sitO === 'atendidos' && o.status !== 'Concluído') return;
@@ -1846,7 +1919,14 @@
     google.script.run
       .withSuccessHandler(function () {
         denDduItens.forEach(function (x) {
-          if (x.tipo === tipo && x.codigo === codigo) x.status = finalizada ? 'FINALIZADA' : 'PENDENTE';
+          if (x.tipo === tipo && x.codigo === codigo) {
+            x.status = finalizada ? 'FINALIZADA' : 'PENDENTE';
+            if (finalizada) {
+              var dn = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+              x.finalizadaEm = dn.getFullYear() + '-' + p2(dn.getMonth() + 1) + '-' + p2(dn.getDate()) +
+                ' ' + p2(dn.getHours()) + ':' + p2(dn.getMinutes()) + ':' + p2(dn.getSeconds());
+            } else x.finalizadaEm = '';
+          }
         });
         var av = document.getElementById('aviso');
         av.textContent = tipo + ' ' + codigo + (finalizada ? ' finalizada.' : ' reaberta.');
@@ -1873,9 +1953,17 @@
       denDduItens.forEach(function (d) {
         if (grupSelecionado !== 'TODOS' && d.gp !== grupSelecionado) return;
         if (!denDduSemLocal_(d)) return;
-        if (d.status === 'FINALIZADA') return;
+        if (!passaFiltroCartao_(d.tipo + ':' + d.codigo)) return;
         var sd = SEDES[d.gp];
         if (!sd) return;
+        if (d.status === 'FINALIZADA') {
+          if (!finalizadaRecente_(d.finalizadaEm)) return;
+          var mfD = marcadorFinalizadoSemLocal_(sd[0], sd[1], htmlPopupDenDdu(d, null, null));
+          mfD._demanda = { tipo: d.tipo, chave: d.codigo, gp: d.gp };
+          mfD.addTo(camadaDenDdu);
+          marcadoresDenDdu[d.tipo + ':' + d.codigo] = mfD;
+          return;
+        }
         registrarCartaoMapa(d.tipo + ':' + d.codigo, {
           fonte: d.tipo, codigo: d.codigo, gp: d.gp || '', municipio: d.municipio || '',
           endereco: d.endereco || '', assunto: d.natureza || '',
@@ -1895,6 +1983,7 @@
     denDduItens.forEach(function (d) {
       if (grupSelecionado !== 'TODOS' && d.gp !== grupSelecionado) return;
       var chave = d.tipo + ':' + d.codigo;
+      if (!passaFiltroCartao_(chave)) return;
       var ea = emAnd_(chave);
       var fin = d.status === 'FINALIZADA';
       if (sit === 'pendentes' && (fin || ea)) return;

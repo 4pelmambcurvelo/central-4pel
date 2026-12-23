@@ -1011,7 +1011,15 @@
     d.fim = hhmmDe_(minDe_(base) + 60);
     d.minutos = 60;
   }
+  function publicarCartaoEmCurso_() {
+    var lista = [];
+    selecionadasCartao.forEach(function (d) {
+      if (d.fonte && d.codigo) lista.push({ fonte: d.fonte, codigo: String(d.codigo), data: d.data || '', comandante: d.comandante || '' });
+    });
+    window.P4_CARTAO_EM_CURSO = lista;
+  }
   function desenharSelecionadasCartao() {
+    publicarCartaoEmCurso_();
     var div = document.getElementById('cDemandas');
     div.innerHTML = '';
     if (!selecionadasCartao.length) {
@@ -1227,6 +1235,51 @@
     carregarOrientacoesCartao();
     desenharSelecionadasCartao();
     restaurarContextoEquipeCartao_();
+  });
+  /* Filtro temporário do mapa (pedido de Titu, 22/12/2026): ligado
+     aqui, o mapa (Demandas) mostra só as demandas da data e do
+     comandante selecionados neste painel. Trocar data/comandante
+     com o filtro ligado atualiza o filtro; esvaziar um dos dois
+     desliga. */
+  function sincronizarBotaoFiltroCartao_() {
+    var btn = document.getElementById('btnFiltroCartaoMapa');
+    if (!btn) return;
+    var f = window.P4_FILTRO_CARTAO;
+    btn.textContent = f
+      ? 'Filtro temporário do mapa: LIGADO (' + dataBR(f.data) + ' · ' + f.comandante + ') — clique para desligar'
+      : 'Filtro temporário do mapa: desligado';
+  }
+  window.P4_sincronizarBotaoFiltroCartao = sincronizarBotaoFiltroCartao_;
+  document.getElementById('btnFiltroCartaoMapa').addEventListener('click', function () {
+    var msg = document.getElementById('msgFiltroCartaoMapa');
+    if (window.P4_FILTRO_CARTAO) {
+      window.P4_FILTRO_CARTAO = null;
+      sincronizarBotaoFiltroCartao_();
+      if (msg) msg.textContent = 'Filtro do mapa desligado.';
+      return;
+    }
+    var data = dataCartaoAtual(), cmd = comandanteCartao();
+    if (!data || !cmd) {
+      if (msg) msg.textContent = 'Selecione a data e o comandante da equipe para ligar o filtro.';
+      return;
+    }
+    window.P4_FILTRO_CARTAO = { data: data, comandante: cmd };
+    sincronizarBotaoFiltroCartao_();
+    if (msg) msg.textContent = 'Filtro ligado: na página Demandas, o mapa mostra só as demandas de ' + cmd + ' em ' + dataBR(data) + ' (cartão salvo e lista em montagem). Desligue ao terminar.';
+  });
+  ['cData', 'cComandante'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () {
+      if (!window.P4_FILTRO_CARTAO) return;
+      var data = dataCartaoAtual(), cmd = comandanteCartao();
+      if (data && cmd) {
+        window.P4_FILTRO_CARTAO = { data: data, comandante: cmd };
+      } else {
+        window.P4_FILTRO_CARTAO = null;
+        var msg = document.getElementById('msgFiltroCartaoMapa');
+        if (msg) msg.textContent = 'Filtro do mapa desligado (data/comandante incompletos).';
+      }
+      sincronizarBotaoFiltroCartao_();
+    });
   });
   function carregarOperacoesCartao() {
     var sel = document.getElementById('cOperacaoSel');
