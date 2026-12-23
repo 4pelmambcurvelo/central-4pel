@@ -151,7 +151,24 @@
      expira) ou da lista em montagem no painel
      (window.P4_CARTAO_EM_CURSO). Ligado pelo menu do mapa (select
      Militar + painel de data) ou pelo painel do cartão (Gestão),
-     sincronizados. */
+     sincronizados. Desde a v47 o militar do filtro pode ser
+     qualquer membro da equipe do cartão, não só o comandante: a
+     API v67 manda os membros de cada cartão em getEmAtendimento;
+     sem esse campo, a entrada guarda só o comandante e o filtro
+     funciona como antes. */
+  /* O militar casa com a entrada do cartão se for o comandante
+     (equipe sem o prefixo "Comandante:") OU se estiver entre os
+     membros da equipe. alvo já vem trim + maiúsculas; a comparação
+     é case-insensitive, com trim dos dois lados. */
+  function militarCasaCartao_(r, alvo) {
+    var eq = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
+    if (eq === alvo) return true;
+    var mb = r.membros || [];
+    for (var i = 0; i < mb.length; i++) {
+      if (String(mb[i] || '').trim().toUpperCase() === alvo) return true;
+    }
+    return false;
+  }
   function passaFiltroCartao_(chave) {
     var f = window.P4_FILTRO_CARTAO;
     if (!f) return true;
@@ -160,13 +177,14 @@
     if (!alvo && !dataAlvo) return true;
     var hist = emHistorico[chave] || [];
     for (var i = 0; i < hist.length; i++) {
-      var eq = String(hist[i].equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
-      if ((!dataAlvo || hist[i].data === dataAlvo) && (!alvo || eq === alvo)) return true;
+      if ((!dataAlvo || hist[i].data === dataAlvo) &&
+          (!alvo || militarCasaCartao_(hist[i], alvo))) return true;
     }
     var curso = window.P4_CARTAO_EM_CURSO || [];
     for (var j = 0; j < curso.length; j++) {
       var it = curso[j];
       if ((it.fonte + ':' + it.codigo) !== chave) continue;
+      /* Cartão em montagem não tem membros: casa só pelo comandante. */
       if ((!dataAlvo || it.data === dataAlvo) &&
           (!alvo || String(it.comandante || '').trim().toUpperCase() === alvo)) return true;
     }
@@ -204,11 +222,12 @@
   };
   /* Seletores do filtro de cartão no menu do mapa (pedido de Titu,
      22/12/2026; fluxo Militar → Data igual ao app em 23/12/2026):
-     select do militar (comandante) + painel de data (input date —
-     a lista de datas cresceria o ano todo, decisão de 23/12/2026).
-     Os cartões vêm dos salvos (EM_ATENDIMENTO, sem corte de data)
-     e o filtro é o mesmo do painel de Gestão — os dois lugares
-     ficam sincronizados. */
+     select do militar (todos os que já participaram de cartão —
+     comandante e demais membros da equipe, desde a v47) + painel
+     de data (input date — a lista de datas cresceria o ano todo,
+     decisão de 23/12/2026). Os cartões vêm dos salvos
+     (EM_ATENDIMENTO, sem corte de data) e o filtro é o mesmo do
+     painel de Gestão — os dois lugares ficam sincronizados. */
   function nomeCartaoFiltro_(comandante) {
     var t = String(comandante || '').split(/\s+/).filter(Boolean);
     var iPm = t.indexOf('PM');
@@ -223,37 +242,69 @@
     var dm = p.length === 3 ? p[2] + '-' + p[1] : String(data || '');
     return nomeCartaoFiltro_(comandante) + ' ' + dm;
   }
-  /* Cartões salvos agrupados: { comandante: { dataISO: true } }. */
-  function cartoesSalvosCartao_() {
-    var porCmd = {};
-    Object.keys(emHistorico).forEach(function (ch) {
-      (emHistorico[ch] || []).forEach(function (r) {
-        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
-        if (!r.data || !cmd) return;
-        if (!porCmd[cmd]) porCmd[cmd] = {};
-        porCmd[cmd][r.data] = true;
-      });
-    });
-    return porCmd;
-  }
+  /* Militares que já participaram de cartão: UNIÃO dos comandantes
+     com os demais membros das equipes (campo membros da API v67;
+     sem ele, a entrada só tem o comandante), distintos por nome
+     (case-insensitive) e em ordem alfabética. O valor da opção é o
+     nome de casamento: pro comandante, o nome sem o prefixo (como
+     veio no campo equipe); pro membro, o nome exatamente como veio
+     em membros. O rótulo do comandante usa o padrão "CMD SGT NOME"
+     (nomeCartaoFiltro_); o dos demais militares é o nome como veio,
+     em maiúsculas — sem inventar graduação. */
   function montarSelectMilitarCartao_(desejado) {
     var sel = document.getElementById('selCartaoMilitar');
     if (!sel) return;
-    var porCmd = cartoesSalvosCartao_();
-    var lista = Object.keys(porCmd).sort(function (a, b) { return a < b ? -1 : 1; });
+    var cmds = {};
+    Object.keys(emHistorico).forEach(function (ch) {
+      (emHistorico[ch] || []).forEach(function (r) {
+        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+        if (cmd) cmds[cmd.toUpperCase()] = cmd;
+      });
+    });
+    var vistos = {};
+    Object.keys(emHistorico).forEach(function (ch) {
+      (emHistorico[ch] || []).forEach(function (r) {
+        var cmd = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+        if (cmd) {
+          var kc = cmd.toUpperCase();
+          if (!vistos[kc]) vistos[kc] = { valor: cmd, rotulo: nomeCartaoFiltro_(cmd) };
+        }
+        (r.membros || []).forEach(function (m) {
+          var nome = String(m || '').trim();
+          if (!nome) return;
+          var km = nome.toUpperCase();
+          if (vistos[km]) return;
+          if (cmds[km]) vistos[km] = { valor: cmds[km], rotulo: nomeCartaoFiltro_(cmds[km]) };
+          else vistos[km] = { valor: nome, rotulo: nome.toUpperCase() };
+        });
+      });
+    });
+    var lista = Object.keys(vistos).map(function (k) { return vistos[k]; });
+    lista.sort(function (a, b) {
+      var x = a.valor.toUpperCase(), y = b.valor.toUpperCase();
+      return x < y ? -1 : 1;
+    });
     sel.innerHTML = '';
     var op0 = document.createElement('option');
     op0.value = '';
     op0.textContent = 'Todos os militares';
     sel.appendChild(op0);
-    lista.forEach(function (cmd) {
+    lista.forEach(function (it) {
       var op = document.createElement('option');
-      op.value = cmd;
-      op.textContent = nomeCartaoFiltro_(cmd);
+      op.value = it.valor;
+      op.textContent = it.rotulo;
       sel.appendChild(op);
     });
-    sel.value = desejado || '';
-    if (sel.value !== (desejado || '')) sel.value = '';
+    /* Preserva a seleção se o militar ainda estiver nas opções
+       (casamento case-insensitive: usa a forma canônica da opção). */
+    var des = String(desejado || '').trim().toUpperCase();
+    var canon = '';
+    if (des) {
+      for (var i = 0; i < lista.length; i++) {
+        if (lista[i].valor.toUpperCase() === des) { canon = lista[i].valor; break; }
+      }
+    }
+    sel.value = canon;
   }
   /* Aviso "sem cartão": com data escolhida no painel, confere se
      existe cartão (salvo no EM_ATENDIMENTO ou em montagem no
@@ -274,8 +325,7 @@
         if (achou) return;
         (emHistorico[ch] || []).forEach(function (r) {
           if (achou || r.data !== dat) return;
-          var eq = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim().toUpperCase();
-          if (!mil || eq === mil) achou = true;
+          if (!mil || militarCasaCartao_(r, mil)) achou = true;
         });
       });
       if (!achou) {
@@ -327,6 +377,22 @@
           if (r.fonte && r.codigo) {
             var ch = r.fonte + ':' + r.codigo;
             if (!emHistorico[ch]) emHistorico[ch] = [];
+            /* Membros da equipe do cartão (API v67): a linha pode
+               trazer r.membros com todos os militares da equipe,
+               comandante incluído. Sem o campo (API anterior ou
+               v67 ainda fora do ar), a entrada guarda só o
+               comandante — o filtro por militar funciona como
+               antes até a API nova entrar. */
+            var cmdR = String(r.equipe || '').replace(/^Comandante:\s*/i, '').trim();
+            var mb = [];
+            if (Array.isArray(r.membros)) {
+              r.membros.forEach(function (m) {
+                var nm = String(m || '').trim();
+                if (nm) mb.push(nm);
+              });
+            }
+            if (!mb.length && cmdR) mb = [cmdR];
+            r.membros = mb;
             emHistorico[ch].push(r);
           }
         });
