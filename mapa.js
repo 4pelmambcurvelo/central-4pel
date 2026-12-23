@@ -160,7 +160,11 @@
      matrícula é resolvida pelo efetivo via nome normalizado).
      Sem o efetivo (falha ou vazio na carga), o select cai pro
      modo da v47: união de comandantes e membros dos cartões,
-     valor = nome — o filtro não quebra. */
+     valor = nome — o filtro não quebra.
+     Desde a v49 um select de GP (#selCartaoGp) acima do de
+     militar amarra a LISTA ao GP, igual ao app: GP escolhido =
+     só os militares dele; "Todos os GPs" = a lista completa.
+     Sem o efetivo, a linha do GP fica escondida (modo v47). */
   /* Normalização de nome pro casamento deste filtro: maiúsculas,
      sem acentos e sem os tokens de graduação/patente (o nome do
      efetivo é limpo; o do cartão/escala vem como "2º Sgt PM NOME"
@@ -194,6 +198,73 @@
       });
       montarFiltroCartao_();
     }, function () { /* sem efetivo: o select fica no modo cartões (v47) */ });
+  }
+  /* v49: o select de GP (#selCartaoGp) governa a LISTA do select
+     de militar, igual ao app: com um GP escolhido, a lista é só
+     dos militares daquele GP; com "Todos os GPs", é a completa.
+     O GP não entra no casamento do filtro — cada militar é de um
+     GP só e os cartões dele são desse GP. Sem o efetivo (modo de
+     cartões da v47), a linha do select de GP fica escondida. */
+  function gpsDoEfetivoFiltro_() {
+    var vistos = {};
+    p4EfetivoFiltro.forEach(function (m) {
+      var g = String(m.gp || '');
+      if (g) vistos[g] = true;
+    });
+    return Object.keys(vistos).sort();
+  }
+  function gpCartaoSelecionado_() {
+    var el = document.getElementById('selCartaoGp');
+    return el ? String(el.value || '') : '';
+  }
+  /* (Re)monta o select de GP: "Todos os GPs" + os GPs do efetivo
+     (A–Z), preservando a escolha se ela ainda existe. A linha só
+     aparece com o efetivo carregado; no modo de cartões (v47) ela
+     fica escondida e o comportamento é o de antes. */
+  function montarSelectGpCartao_() {
+    var cont = document.getElementById('linhaCartaoGp');
+    var sel = document.getElementById('selCartaoGp');
+    if (!sel) return;
+    if (!p4EfetivoFiltro.length) {
+      if (cont) cont.style.display = 'none';
+      return;
+    }
+    if (cont) cont.style.display = '';
+    var atual = sel.value || '';
+    var gps = gpsDoEfetivoFiltro_();
+    sel.innerHTML = '';
+    var op0 = document.createElement('option');
+    op0.value = '';
+    op0.textContent = 'Todos os GPs';
+    sel.appendChild(op0);
+    gps.forEach(function (g) {
+      var op = document.createElement('option');
+      op.value = g;
+      op.textContent = g;
+      sel.appendChild(op);
+    });
+    sel.value = (atual && gps.indexOf(atual) >= 0) ? atual : '';
+  }
+  /* GP do militar do filtro, pelo efetivo: primeiro pela
+     matrícula; sem ela (ou sem casamento), pelo nome normalizado.
+     '' = militar fora do efetivo (ou sem GP cadastrado). */
+  function gpDoMilitarFiltro_(sel) {
+    if (!sel) return '';
+    var i, m;
+    if (sel.matricula) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (String(m.matricula || '') === String(sel.matricula)) return String(m.gp || '');
+      }
+    }
+    var alvo = normNomeMilitar_(sel.nome || '');
+    if (alvo) {
+      for (i = 0; i < p4EfetivoFiltro.length; i++) {
+        m = p4EfetivoFiltro[i];
+        if (normNomeMilitar_(m.nome) === alvo) return String(m.gp || '');
+      }
+    }
+    return '';
   }
   /* Militar selecionado no filtro, como {matricula, nome}: vem dos
      campos matricula/nome do P4_FILTRO_CARTAO; quando o filtro veio
@@ -322,8 +393,12 @@
   }
   window.p4DesligarFiltroCartao = function () {
     window.P4_FILTRO_CARTAO = null;
-    var sm = document.getElementById('selCartaoMilitar');
-    if (sm) sm.value = '';
+    var sg = document.getElementById('selCartaoGp');
+    if (sg) sg.value = '';
+    /* Com o GP de volta a "Todos os GPs", a lista de militares é
+       remontada completa e sem seleção — senão ficaria a lista
+       estreita do GP que estava escolhido. */
+    montarSelectMilitarCartao_(null);
     var inpD = document.getElementById('inpCartaoData');
     if (inpD) inpD.value = '';
     atualizarAvisoCartaoData_();
@@ -331,13 +406,15 @@
     desenhar(false);
   };
   /* Seletores do filtro de cartão no menu do mapa (pedido de Titu,
-     22/12/2026; fluxo Militar → Data igual ao app em 23/12/2026):
-     select do militar (desde a v48, TODOS os militares do efetivo
-     dos GPs — não só quem já participou de cartão) + painel de
-     data (input date — a lista de datas cresceria o ano todo,
-     decisão de 23/12/2026). Os cartões vêm dos salvos
-     (EM_ATENDIMENTO, sem corte de data) e o filtro é o mesmo do
-     painel de Gestão — os dois lugares ficam sincronizados. */
+     22/12/2026; fluxo GP → Militar → Data igual ao app em
+     23/12/2026): select de GP (desde a v49: amarra a lista de
+     militares ao GP, igual ao app) + select do militar (desde a
+     v48, TODOS os militares do efetivo dos GPs — não só quem já
+     participou de cartão) + painel de data (input date — a lista
+     de datas cresceria o ano todo, decisão de 23/12/2026). Os
+     cartões vêm dos salvos (EM_ATENDIMENTO, sem corte de data) e
+     o filtro é o mesmo do painel de Gestão — os dois lugares
+     ficam sincronizados. */
   function nomeCartaoFiltro_(comandante) {
     var t = String(comandante || '').split(/\s+/).filter(Boolean);
     var iPm = t.indexOf('PM');
@@ -364,7 +441,11 @@
      (nomeCartaoFiltro_) e o dos demais militares como veio, em
      maiúsculas. A seleção é preservada por matrícula; sem
      matrícula (filtro vindo do painel, só com o nome), pelo nome
-     normalizado. */
+     normalizado.
+     Desde a v49, com um GP escolhido no #selCartaoGp, as opções
+     são só os militares daquele GP e o sufixo " • GP" some (sem
+     ambiguidade dentro de um GP só); com "Todos os GPs", vale o
+     comportamento da v48. */
   function montarSelectMilitarCartao_(selDes) {
     var sel = document.getElementById('selCartaoMilitar');
     if (!sel) return;
@@ -376,9 +457,17 @@
         if (!gpsPorNome[k]) gpsPorNome[k] = {};
         gpsPorNome[k][String(m.gp || '')] = true;
       });
-      p4EfetivoFiltro.forEach(function (m) {
+      /* v49: com um GP escolhido no #selCartaoGp, a base é só o
+         efetivo daquele GP; com "Todos os GPs", a base é o
+         efetivo inteiro e o homônimo ganha o sufixo " • GP"
+         (com o GP escolhido, o sufixo é desnecessário). */
+      var gpSel = gpCartaoSelecionado_();
+      var baseEf = gpSel ? p4EfetivoFiltro.filter(function (m) {
+        return String(m.gp || '') === gpSel;
+      }) : p4EfetivoFiltro;
+      baseEf.forEach(function (m) {
         var rotulo = (String(m.pg || '') + ' ' + m.nome).trim();
-        if (Object.keys(gpsPorNome[normNomeMilitar_(m.nome)] || {}).length > 1) {
+        if (!gpSel && Object.keys(gpsPorNome[normNomeMilitar_(m.nome)] || {}).length > 1) {
           rotulo += ' • ' + String(m.gp || '');
         }
         var mat = String(m.matricula || '');
@@ -429,8 +518,10 @@
       op.textContent = it.rotulo;
       sel.appendChild(op);
     });
-    /* Preserva a seleção: por matrícula quando ela existe; senão,
-       pelo nome normalizado (forma canônica da opção). */
+    /* Preserva a seleção: por matrícula quando ela existe; o
+       nome normalizado só é usado quando NÃO há matrícula —
+       com matrícula, cair no nome poderia parar num homônimo de
+       outro GP (v49). */
     var valorSel = '';
     if (selDes) {
       if (selDes.matricula) {
@@ -438,7 +529,7 @@
           if (opcoes[i].matricula && opcoes[i].matricula === String(selDes.matricula)) { valorSel = opcoes[i].valor; break; }
         }
       }
-      if (!valorSel && selDes.nome) {
+      if (!valorSel && !selDes.matricula && selDes.nome) {
         var alvo = normNomeMilitar_(selDes.nome);
         if (alvo) {
           for (var j = 0; j < opcoes.length; j++) {
@@ -496,16 +587,38 @@
     div.style.display = mostrar ? 'block' : 'none';
   }
   /* Remonta o menu do filtro refletindo o window.P4_FILTRO_CARTAO
-     atual: o select do militar preserva a seleção (por matrícula;
-     filtro vindo do painel, só com o nome, resolve pelo efetivo) e
-     o painel de data recebe a data do filtro ('' = sem data). O
-     filtro em si não é tocado aqui — quem muda o filtro é o change
-     dos controles, o painel de Gestão ou o p4DesligarFiltroCartao. */
+     atual: o select de GP é remontado (preservando a escolha), o
+     select do militar preserva a seleção (por matrícula; filtro
+     vindo do painel, só com o nome, resolve pelo efetivo) e o
+     painel de data recebe a data do filtro ('' = sem data).
+     Sincronização com o painel (v49): se o militar do filtro é de
+     um GP e o select de GP está em "Todos os GPs", o select de GP
+     vai pro GP dele (a lista passa a mostrar o GP dele, com ele
+     selecionado); se o select de GP já está em OUTRO GP, o GP
+     escolhido manda e vale a regra da troca de GP — aí, e só aí,
+     o filtro é reescrito pelos controles (aplicarFiltroCartaoMenu_:
+     militar limpo, data mantida). Fora esse caso, o filtro em si
+     não é tocado aqui — quem muda o filtro é o change dos
+     controles, o painel de Gestão ou o p4DesligarFiltroCartao. */
   function montarFiltroCartao_() {
+    montarSelectGpCartao_();
     var f = window.P4_FILTRO_CARTAO;
-    montarSelectMilitarCartao_(f ? selMilitarFiltro_() : null);
+    var selDes = f ? selMilitarFiltro_() : null;
+    if (selDes && p4EfetivoFiltro.length) {
+      var elGp = document.getElementById('selCartaoGp');
+      var gpMil = gpDoMilitarFiltro_(selDes);
+      if (elGp && gpMil && !elGp.value) elGp.value = gpMil;
+    }
+    montarSelectMilitarCartao_(selDes);
     var inp = document.getElementById('inpCartaoData');
     if (inp) inp.value = f ? (f.data || '') : '';
+    if (selDes && p4EfetivoFiltro.length) {
+      var elGp2 = document.getElementById('selCartaoGp');
+      var gpMil2 = gpDoMilitarFiltro_(selDes);
+      if (elGp2 && gpMil2 && elGp2.value && elGp2.value !== gpMil2) {
+        aplicarFiltroCartaoMenu_();
+      }
+    }
     atualizarAvisoCartaoData_();
   }
   window.P4_sincronizarFiltroCartaoMenu = function () { montarFiltroCartao_(); };
@@ -1350,6 +1463,18 @@
   }
   document.getElementById('selCartaoMilitar').addEventListener('change', function () {
     aplicarFiltroCartaoMenu_();
+    atualizarAvisoCartaoData_();
+  });
+  /* Trocar o GP remonta a lista de militares já filtrada pelo
+     novo GP: se o militar que estava selecionado está na nova
+     lista, seleção e filtro seguem como estavam; se não está, a
+     seleção cai pra "Todos os militares" e o filtro é reaplicado
+     pelos controles (aplicarFiltroCartaoMenu_: militar limpo,
+     data mantida). */
+  document.getElementById('selCartaoGp').addEventListener('change', function () {
+    var selAntes = selMilitarDoSelect_();
+    montarSelectMilitarCartao_(selAntes);
+    if (selAntes && !selMilitarDoSelect_()) aplicarFiltroCartaoMenu_();
     atualizarAvisoCartaoData_();
   });
   document.getElementById('inpCartaoData').addEventListener('change', function () {

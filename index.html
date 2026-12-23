@@ -539,6 +539,11 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
   <div class="secao">
     <h2>Cartão programa</h2>
+    <div id="linhaCartaoGp" style="display:none;margin-bottom:6px">
+      <select id="selCartaoGp" class="sel-lista">
+        <option value="" selected>Todos os GPs</option>
+      </select>
+    </div>
     <select id="selCartaoMilitar" class="sel-lista">
       <option value="" selected>Todos os militares</option>
     </select>
@@ -1309,7 +1314,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
-<script src="mapa.js?v=48"></script>
+<script src="mapa.js?v=49"></script>
 <script src="gestao.js?v=29"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
