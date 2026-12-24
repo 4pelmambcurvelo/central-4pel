@@ -917,6 +917,10 @@
           return (b.nome || '') + ' em ' + dataBR(b.data) + ' — ' + (b.tipo || '');
         }).join('; ') + ').';
       }
+      var cargaLanc = r.cargaLancados || 0, cargaJa = r.cargaJaExistia || 0;
+      if (cargaLanc > 0 || cargaJa > 0) {
+        txt += ' Carga Horária: ' + cargaLanc + ' lançamentos criados · ' + cargaJa + ' já existiam (pulados).';
+      }
       msg.textContent = txt;
     }, function (e) {
       if (falhaAcesso(e)) return;
