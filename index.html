@@ -428,7 +428,8 @@
   #pg-gestao table.grade.mensal td.mcel .mbl { font-size: 10px; letter-spacing: .3px; }
   #pg-gestao table.grade.mensal td.mcel .mch { font-size: 9px; font-weight: normal; color: #6b675f; }
   #pg-gestao table.grade.mensal td.mcel:hover { outline: 2px solid #373435; outline-offset: -2px; }
-  #pg-gestao table.grade.mensal td.fds { background: #F7F4EC; }
+  /* FDS: o bege só pinta célula SEM código — célula com código (c-*) ou bloqueada (bloq) mantém a cor cheia também em sábado/domingo. */
+  #pg-gestao table.grade.mensal td.fds:not(.c-EQ1):not(.c-EQ2):not(.c-EQ3):not(.c-GEP):not(.c-MEI):not(.c-SRA):not(.c-F):not(.c-FER):not(.bloq) { background: #F7F4EC; }
   #pg-gestao table.grade.mensal td.totais { text-align: left; font-size: 11.5px; white-space: nowrap; }
   #pg-gestao table.grade.mensal tfoot td { background: #EDE9DF; font-weight: bold; }
   #pg-gestao .c-EQ1 { background: #2E7A4F; color: #fff; }
@@ -1380,7 +1381,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
 <script src="mapa.js?v=50"></script>
-<script src="gestao.js?v=35"></script>
+<script src="gestao.js?v=36"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
 <script src="agenda.js?v=6"></script>
