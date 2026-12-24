@@ -398,6 +398,37 @@
   #pg-demandas .bc-item { padding: 7px 10px; margin-top: 6px; font-size: 12.5px; line-height: 1.4; }
   #pg-demandas .bc-item .proto { font-size: 13.5px; }
   #pg-agenda .ag-item { padding: 8px 10px; margin-top: 6px; }
+  /* Escala Mensal (Gestão) */
+  #pg-gestao #aba-mensal .mensal-paleta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 6px; }
+  #pg-gestao #aba-mensal .pal-btn { font-size: 12px; font-weight: bold; padding: 6px 10px; border: 2px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  #pg-gestao #aba-mensal .pal-btn.sel { border-color: #373435; box-shadow: 0 0 0 2px #373435 inset; }
+  #pg-gestao #aba-mensal .pal-limpar { background: #f5f5f5; color: #222; }
+  #pg-gestao #aba-mensal .mensal-ferramentas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  #pg-gestao .mensal-wrap { overflow: auto; max-height: 72vh; margin-top: 10px; }
+  #pg-gestao table.grade.mensal { user-select: none; -webkit-user-select: none; }
+  #pg-gestao table.grade.mensal thead th { position: sticky; top: 0; z-index: 4; }
+  #pg-gestao table.grade.mensal thead th.nome { z-index: 5; background: #EDE9DF; }
+  #pg-gestao table.grade.mensal td.nome, #pg-gestao table.grade.mensal th.nome { min-width: 150px; }
+  #pg-gestao table.grade.mensal th.dcab { font-size: 11px; line-height: 1.15; padding: 2px 3px; }
+  #pg-gestao table.grade.mensal th.dcab span { font-size: 9px; color: #6b675f; font-weight: normal; }
+  #pg-gestao table.grade.mensal th.dcab.fds { background: #E0DACB; }
+  #pg-gestao table.grade.mensal th.dcab.feriado { color: #B3261E; }
+  #pg-gestao table.grade.mensal th.dcab.feriado span { color: #B3261E; }
+  #pg-gestao table.grade.mensal th.dcab.zero { background: #B3261E; color: #fff; }
+  #pg-gestao table.grade.mensal th.dcab.zero span { color: #fff; }
+  #pg-gestao table.grade.mensal td.mcel { cursor: pointer; min-width: 30px; font-size: 11px; font-weight: bold; }
+  #pg-gestao table.grade.mensal td.mcel:hover { outline: 2px solid #373435; outline-offset: -2px; }
+  #pg-gestao table.grade.mensal td.fds { background: #F7F4EC; }
+  #pg-gestao table.grade.mensal td.totais { text-align: left; font-size: 11.5px; white-space: nowrap; }
+  #pg-gestao table.grade.mensal tfoot td { background: #EDE9DF; font-weight: bold; }
+  #pg-gestao .c-EQ1 { background: #2E7A4F; color: #fff; }
+  #pg-gestao .c-EQ2 { background: #1565C0; color: #fff; }
+  #pg-gestao .c-EQ3 { background: #00897B; color: #fff; }
+  #pg-gestao .c-GEP { background: #3949AB; color: #fff; }
+  #pg-gestao .c-MEI { background: #607D8B; color: #fff; }
+  #pg-gestao .c-SRA { background: #455A64; color: #fff; }
+  #pg-gestao .c-F { background: #E0E0E0; color: #555; }
+  #pg-gestao .c-FER { background: #7B1FA2; color: #fff; }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -745,6 +776,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
     <button data-aba="horas">Carga Horária</button>
     <button data-aba="cartao">Cartão Programa</button>
     <button data-aba="escala">Escala Diária</button>
+    <button data-aba="mensal">Escala Mensal</button>
     <button data-aba="intendencia">Intendência</button>
   </div>
 
@@ -913,6 +945,26 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
       <div class="msg" id="msgRelatorio"></div>
       <div id="relLista"></div>
       <div id="relAuditoria"></div>
+    </div>
+
+    <!-- ============ ESCALA MENSAL ============ -->
+    <div class="aba" id="aba-mensal">
+      <h3 style="margin-top:0">Escala mensal do grupamento</h3>
+      <div class="duas">
+        <div><label for="mesEscalaMensal">Mês</label><input type="month" id="mesEscalaMensal" min="2026-01" value="2027-01"></div>
+        <div><label>Última gravação</label><div class="sub" id="mensalStatus">—</div></div>
+      </div>
+      <div class="mensal-paleta" id="mensalPaleta"></div>
+      <div class="mensal-ferramentas">
+        <button class="btn sec" id="btnMensalReplicar">Replicar 1ª semana</button>
+        <button class="btn sec" id="btnMensalCopiarAnterior">Copiar mês anterior</button>
+        <button class="btn sec" id="btnMensalLimpar">Limpar mês</button>
+      </div>
+      <div class="grade-wrap mensal-wrap"><table class="grade mensal" id="gradeMensal"></table></div>
+      <div class="msg" id="msgMensal"></div>
+      <button class="btn" id="btnSalvarMensal">Salvar</button>
+      <button class="btn sec" id="btnGerarDiarias">Gerar escalas diárias do mês</button>
+      <div class="msg" id="msgGerarDiarias"></div>
     </div>
 
     <!-- ============ VIATURAS ============ -->
@@ -1315,7 +1367,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js?v=10"></script>
 <script src="mapa.js?v=50"></script>
-<script src="gestao.js?v=29"></script>
+<script src="gestao.js?v=30"></script>
 <script src="intendencia.js?v=4"></script>
 <script src="balcao.js?v=7"></script>
 <script src="agenda.js?v=6"></script>

@@ -222,6 +222,301 @@
     enviarPdfEscala_('RELATORIO', arq, { periodoInicio: dataBRdeISO_(ini), periodoFim: dataBRdeISO_(fim) }, function () { aguardarRelatorio_(arq.name, 0); });
   });
 
+  /* ---------------- escala mensal ---------------- */
+  var MENSAL_CODIGOS = ['EQ1', 'EQ2', 'EQ3', 'GEP', 'MEI', 'SRA', 'F', 'FER'];
+  var MENSAL_SERVICO = { EQ1: 1, EQ2: 1, EQ3: 1, GEP: 1, MEI: 1, SRA: 1 };
+  var MENSAL_LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  var mensalEstado = { mes: '', grade: {}, codigoSel: 'EQ1', pintando: false, suja: false, atualizacao: '' };
+
+  function mensalInfoMes_(mesStr) {
+    var p = String(mesStr || '').split('-');
+    var ano = Number(p[0]), mes = Number(p[1]);
+    if (!ano || !mes) return null;
+    return { ano: ano, mes: mes, dias: new Date(ano, mes, 0).getDate() };
+  }
+  function mensalMesAnterior_(mesStr) {
+    var info = mensalInfoMes_(mesStr);
+    if (!info) return '';
+    var d = new Date(info.ano, info.mes - 2, 1);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+  }
+  function mensalFeriado_(ano, mes, dia) {
+    var FERIADOS_FIXOS = { '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '09-07': 'Independência', '10-12': 'N. Sra. Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Consciência Negra', '12-25': 'Natal' };
+    var chave = ('0' + mes).slice(-2) + '-' + ('0' + dia).slice(-2);
+    if (FERIADOS_FIXOS[chave]) return FERIADOS_FIXOS[chave];
+    var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4,
+      f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), hh = (19 * a + b - d - g + 15) % 30,
+      ii = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * ii - hh - k) % 7,
+      mm = Math.floor((a + 11 * hh + 22 * l) / 451), mesP = Math.floor((hh + l - 7 * mm + 114) / 31),
+      diaP = ((hh + l - 7 * mm + 114) % 31) + 1;
+    var alvo = new Date(ano, mes - 1, dia).getTime();
+    var moveis = [[-48, 'Carnaval'], [-47, 'Carnaval'], [-2, 'Sexta-feira Santa'], [60, 'Corpus Christi']];
+    for (var i = 0; i < moveis.length; i++) {
+      var dt = new Date(ano, mesP - 1, diaP + moveis[i][0]);
+      if (dt.getTime() === alvo) return moveis[i][1];
+    }
+    return '';
+  }
+  function mensalEhFds_(ano, mes, dia) {
+    var ds = new Date(ano, mes - 1, dia).getDay();
+    return ds === 0 || ds === 6;
+  }
+  function mensalReplicarSemana_(grade, diasNoMes) {
+    Object.keys(grade || {}).forEach(function (mat) {
+      var dias = grade[mat] || {};
+      for (var d = 8; d <= diasNoMes; d++) {
+        var cod = dias[String(d - 7)];
+        if (cod) dias[String(d)] = cod; else delete dias[String(d)];
+      }
+    });
+    return grade;
+  }
+  function mensalAplicarAnterior_(gradeAnterior, matriculas, diasNoMes) {
+    var nova = {};
+    (matriculas || []).forEach(function (mat) {
+      var ant = (gradeAnterior || {})[mat] || {};
+      var dias = {};
+      for (var d = 1; d <= diasNoMes; d++) {
+        if (ant[String(d)]) dias[String(d)] = ant[String(d)];
+      }
+      if (Object.keys(dias).length) nova[mat] = dias;
+    });
+    return nova;
+  }
+  function mensalTotais_(grade, matriculas, ano, mes, diasNoMes) {
+    var porMilitar = {}, porDia = [], zero = [];
+    var d, cod;
+    for (d = 1; d <= diasNoMes; d++) porDia[d] = 0;
+    (matriculas || []).forEach(function (mat) {
+      var dias = (grade || {})[mat] || {};
+      var t = { servico: 0, folgas: 0, fds: 0 };
+      for (d = 1; d <= diasNoMes; d++) {
+        cod = dias[String(d)] || '';
+        if (MENSAL_SERVICO[cod]) {
+          t.servico++; porDia[d]++;
+          if (mensalEhFds_(ano, mes, d)) t.fds++;
+        } else if (cod === 'F') t.folgas++;
+      }
+      porMilitar[mat] = t;
+    });
+    for (d = 1; d <= diasNoMes; d++) if (!porDia[d]) zero.push(d);
+    return { porMilitar: porMilitar, porDia: porDia, zero: zero };
+  }
+
+  function mensalMilitares_() {
+    return (efetivoDoGp || []).filter(function (m) {
+      return m && m.matricula && m.nome && m.ativo !== false;
+    });
+  }
+  function mensalMesAtual_() {
+    var campo = document.getElementById('mesEscalaMensal');
+    return mensalEstado.mes || (campo ? campo.value : '');
+  }
+  function mensalStatus_() {
+    var el = document.getElementById('mensalStatus');
+    if (!el) return;
+    var txt = mensalEstado.atualizacao || 'Ainda não há gravação para este mês.';
+    if (mensalEstado.suja) txt += ' · alterações não salvas';
+    el.textContent = txt;
+  }
+  function montarPaletaMensal_() {
+    var pal = document.getElementById('mensalPaleta');
+    if (!pal || pal.getAttribute('data-pronta')) return;
+    pal.setAttribute('data-pronta', '1');
+    var h = '<span class="sub" style="margin-right:2px">Código:</span>';
+    MENSAL_CODIGOS.forEach(function (cod) {
+      h += '<button type="button" class="pal-btn c-' + cod + (cod === mensalEstado.codigoSel ? ' sel' : '') + '" data-cod="' + cod + '">' + cod + '</button>';
+    });
+    h += '<button type="button" class="pal-btn pal-limpar" data-cod="">Limpar</button>';
+    pal.innerHTML = h;
+    pal.querySelectorAll('.pal-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        mensalEstado.codigoSel = b.getAttribute('data-cod') || '';
+        pal.querySelectorAll('.pal-btn').forEach(function (x) { x.classList.remove('sel'); });
+        b.classList.add('sel');
+      });
+    });
+  }
+  function desenharGradeMensal() {
+    montarPaletaMensal_();
+    var t = document.getElementById('gradeMensal');
+    if (!t) return;
+    var info = mensalInfoMes_(mensalMesAtual_());
+    if (!info) { t.innerHTML = ''; return; }
+    var mils = mensalMilitares_();
+    var mats = mils.map(function (m) { return String(m.matricula); });
+    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias);
+    var d, ds, fn, fds;
+    var h = '<thead><tr><th class="nome">Militar</th>';
+    for (d = 1; d <= info.dias; d++) {
+      ds = new Date(info.ano, info.mes - 1, d).getDay();
+      fn = mensalFeriado_(info.ano, info.mes, d);
+      fds = (ds === 0 || ds === 6);
+      var cls = 'dcab' + (tot.zero.indexOf(d) >= 0 ? ' zero' : '') + (fn ? ' feriado' : '') + (fds ? ' fds' : '');
+      h += '<th class="' + cls + '" data-dia="' + d + '" title="' + esc(fn || '') + '"><b>' + d + '</b><br><span>' + MENSAL_LETRAS[ds] + (fn ? '•' : '') + '</span></th>';
+    }
+    h += '<th class="tot">Totais</th></tr></thead><tbody>';
+    mils.forEach(function (m) {
+      var mat = String(m.matricula);
+      var diasG = mensalEstado.grade[mat] || {};
+      h += '<tr><td class="nome">' + esc(m.pg) + ' ' + esc(String(m.nome).split(' ').slice(0, 2).join(' ')) + '</td>';
+      for (d = 1; d <= info.dias; d++) {
+        var cod = diasG[String(d)] || '';
+        h += '<td class="mcel' + (cod ? ' c-' + cod : '') + (mensalEhFds_(info.ano, info.mes, d) ? ' fds' : '') + '" data-mat="' + esc(mat) + '" data-dia="' + d + '">' + esc(cod) + '</td>';
+      }
+      var tm = tot.porMilitar[mat] || { servico: 0, folgas: 0, fds: 0 };
+      h += '<td class="totais" data-tot="' + esc(mat) + '">Serviço: ' + tm.servico + ' · Folgas: ' + tm.folgas + ' · FDS: ' + tm.fds + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td class="nome">Em serviço no dia</td>';
+    for (d = 1; d <= info.dias; d++) {
+      h += '<td data-fdia="' + d + '">' + (tot.porDia[d] || 0) + '</td>';
+    }
+    h += '<td></td></tr></tfoot>';
+    t.innerHTML = h;
+  }
+  function mensalRecalcular_() {
+    var info = mensalInfoMes_(mensalMesAtual_());
+    var t = document.getElementById('gradeMensal');
+    if (!info || !t) return;
+    var mats = mensalMilitares_().map(function (m) { return String(m.matricula); });
+    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias);
+    mats.forEach(function (mat) {
+      var el = t.querySelector('[data-tot="' + mat + '"]');
+      var tm = tot.porMilitar[mat];
+      if (el && tm) el.textContent = 'Serviço: ' + tm.servico + ' · Folgas: ' + tm.folgas + ' · FDS: ' + tm.fds;
+    });
+    for (var d = 1; d <= info.dias; d++) {
+      var f = t.querySelector('[data-fdia="' + d + '"]');
+      if (f) f.textContent = tot.porDia[d] || 0;
+      var cab = t.querySelector('th.dcab[data-dia="' + d + '"]');
+      if (cab) cab.classList.toggle('zero', tot.zero.indexOf(d) >= 0);
+    }
+  }
+  function mensalAplicar_(td) {
+    var mat = td.getAttribute('data-mat'), dia = td.getAttribute('data-dia');
+    var cod = mensalEstado.codigoSel || '';
+    if (!mensalEstado.grade[mat]) mensalEstado.grade[mat] = {};
+    if (cod) mensalEstado.grade[mat][dia] = cod; else delete mensalEstado.grade[mat][dia];
+    var info = mensalInfoMes_(mensalMesAtual_());
+    td.textContent = cod;
+    td.className = 'mcel' + (cod ? ' c-' + cod : '') + (info && mensalEhFds_(info.ano, info.mes, Number(dia)) ? ' fds' : '');
+    mensalEstado.suja = true;
+    mensalStatus_();
+    mensalRecalcular_();
+  }
+  function carregarEscalaMensal() {
+    var campo = document.getElementById('mesEscalaMensal');
+    if (!campo || !campo.value) return;
+    var mes = campo.value;
+    var msg = document.getElementById('msgMensal');
+    msg.textContent = 'Carregando...';
+    p4Chamar('getEscalaMensal', [TOKEN, mes, gp()], function (r) {
+      msg.textContent = '';
+      mensalEstado.mes = mes;
+      mensalEstado.grade = (r && r.grade) || {};
+      mensalEstado.suja = false;
+      mensalEstado.atualizacao = (r && r.atualizadoEm)
+        ? 'Última gravação: ' + r.atualizadoEm + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')
+        : '';
+      mensalStatus_();
+      if (!mensalMilitares_().length && !efetivoCache.length) {
+        carregarEfetivo(function () { desenharGradeMensal(); });
+      }
+      desenharGradeMensal();
+    }, function (e) {
+      if (falhaAcesso(e)) return;
+      msg.textContent = 'Erro: ' + e.message;
+    });
+  }
+  var gradeMensalEl = document.getElementById('gradeMensal');
+  if (gradeMensalEl) {
+    gradeMensalEl.addEventListener('mousedown', function (e) {
+      var td = e.target && e.target.closest ? e.target.closest('td.mcel') : null;
+      if (!td) return;
+      e.preventDefault();
+      mensalEstado.pintando = true;
+      mensalAplicar_(td);
+    });
+    gradeMensalEl.addEventListener('mouseover', function (e) {
+      if (!mensalEstado.pintando) return;
+      var td = e.target && e.target.closest ? e.target.closest('td.mcel') : null;
+      if (td) mensalAplicar_(td);
+    });
+    document.addEventListener('mouseup', function () { mensalEstado.pintando = false; });
+  }
+  document.getElementById('mesEscalaMensal').addEventListener('change', carregarEscalaMensal);
+  document.getElementById('btnMensalReplicar').addEventListener('click', function () {
+    var info = mensalInfoMes_(mensalMesAtual_());
+    if (!info) return;
+    mensalReplicarSemana_(mensalEstado.grade, info.dias);
+    mensalEstado.suja = true;
+    mensalStatus_();
+    desenharGradeMensal();
+    document.getElementById('msgMensal').textContent = 'Primeira semana replicada para o mês inteiro (ainda não salvo).';
+  });
+  document.getElementById('btnMensalCopiarAnterior').addEventListener('click', function () {
+    var mes = mensalMesAtual_();
+    var ant = mensalMesAnterior_(mes);
+    if (!ant) return;
+    var msg = document.getElementById('msgMensal');
+    msg.textContent = 'Carregando o mês anterior...';
+    p4Chamar('getEscalaMensal', [TOKEN, ant, gp()], function (r) {
+      var gAnt = (r && r.grade) || {};
+      if (!Object.keys(gAnt).length) { msg.textContent = 'O mês anterior não tem grade salva.'; return; }
+      var info = mensalInfoMes_(mes);
+      var mats = mensalMilitares_().map(function (m) { return String(m.matricula); });
+      mensalEstado.grade = mensalAplicarAnterior_(gAnt, mats, info.dias);
+      mensalEstado.suja = true;
+      mensalStatus_();
+      desenharGradeMensal();
+      msg.textContent = 'Grade de ' + ant.split('-')[1] + '/' + ant.split('-')[0] + ' copiada (ainda não salva).';
+    }, function (e) {
+      if (falhaAcesso(e)) return;
+      msg.textContent = 'Erro: ' + e.message;
+    });
+  });
+  document.getElementById('btnMensalLimpar').addEventListener('click', function () {
+    if (!confirm('Limpar toda a grade deste mês? A limpeza só vale depois de Salvar.')) return;
+    mensalEstado.grade = {};
+    mensalEstado.suja = true;
+    mensalStatus_();
+    desenharGradeMensal();
+    document.getElementById('msgMensal').textContent = 'Grade limpa (ainda não salvo).';
+  });
+  document.getElementById('btnSalvarMensal').addEventListener('click', function () {
+    var msg = document.getElementById('msgMensal');
+    msg.textContent = 'Salvando...';
+    p4Chamar('salvarEscalaMensal', [TOKEN, { mes: mensalMesAtual_(), gp: gp(), grade: mensalEstado.grade }], function (r) {
+      mensalEstado.suja = false;
+      mensalEstado.atualizacao = (r && r.atualizadoEm)
+        ? 'Última gravação: ' + r.atualizadoEm + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')
+        : 'Última gravação: agora há pouco';
+      mensalStatus_();
+      msg.textContent = 'Escala mensal salva.';
+    }, function (e) {
+      if (falhaAcesso(e)) return;
+      msg.textContent = 'Erro: ' + e.message;
+    });
+  });
+  document.getElementById('btnGerarDiarias').addEventListener('click', function () {
+    if (!confirm('Gerar as escalas diárias deste mês a partir da grade SALVA? Os dias que já têm escala diária serão pulados e alterações não salvas não entram.')) return;
+    var msg = document.getElementById('msgGerarDiarias');
+    msg.textContent = 'Gerando...';
+    p4Chamar('gerarEscalasDiariasDoMes', [TOKEN, { mes: mensalMesAtual_(), gp: gp() }], function (r) {
+      r = r || {};
+      var ger = r.gerados || [], ja = r.jaExiste || [], sem = r.semEfetivo || [];
+      function listaBR(lista) { return lista.map(function (iso) { return dataBR(iso); }).join(', '); }
+      var txt = ger.length + ' dias gerados · ' + ja.length + ' já existiam (pulados) · ' + sem.length + ' sem efetivo.';
+      if (ger.length) txt += ' Gerados: ' + listaBR(ger) + '.';
+      if (ja.length) txt += ' Já existiam: ' + listaBR(ja) + '.';
+      if (sem.length) txt += ' Sem efetivo: ' + listaBR(sem) + '.';
+      msg.textContent = txt;
+    }, function (e) {
+      if (falhaAcesso(e)) return;
+      msg.textContent = 'Erro: ' + e.message;
+    });
+  });
+
   /* ---------------- navegação ---------------- */
   document.querySelectorAll('.abas button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -232,6 +527,7 @@
       var aba = b.getAttribute('data-aba');
       if (aba === 'viaturas') carregarViaturas();
       if (aba === 'escala') { carregarEscalaDia(); carregarRelatorios(); }
+      if (aba === 'mensal') carregarEscalaMensal();
       if (aba === 'intendencia' && window.carregarIntendencia) carregarIntendencia();
       if (aba === 'efetivo') carregarEfetivo(function () {});
       if (aba === 'cartao') prepararCartao();
@@ -245,6 +541,7 @@
     carregarRelatorios();
     carregarEfetivo(function () {});
     prepararCartao();
+    carregarEscalaMensal();
   });
 
   /* ---------------- carga horária ---------------- */
