@@ -339,6 +339,15 @@
     var nome = ng || String(m.nome).split(' ').slice(0, 2).join(' ');
     return (String(m.pg || '') + ' ' + nome).trim();
   }
+  /* Rótulo HTML da linha do militar na grade (v35): o nome de
+     mensalNomeGrade_ em cima e o NÚMERO DE POLÍCIA (matrícula do
+     cadastro) em texto menor e cinza logo abaixo. Sem matrícula,
+     mostra só o nome. mensalNomeGrade_ continua sendo o texto puro
+     pros textos corridos (ex.: "ficaram fora" do Replicar no padrão). */
+  function mensalRotuloGrade_(m) {
+    var mat = String((m && m.matricula) || '').trim();
+    return esc(mensalNomeGrade_(m)) + (mat ? '<span class="mmat">' + esc(mat) + '</span>' : '');
+  }
   var MENSAL_LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   var mensalEstado = { mes: '', grade: {}, carga: {}, avisoBloq: false, codigoSel: 'EQ1', turnoSel: '', turnoPers: { ini: '', fim: '' }, pintando: false, suja: false, atualizacao: '' };
 
@@ -708,7 +717,7 @@
     mils.forEach(function (m) {
       var mat = String(m.matricula);
       var diasG = mensalEstado.grade[mat] || {};
-      h += '<tr><td class="nome">' + esc(mensalNomeGrade_(m)) + '</td>';
+      h += '<tr><td class="nome" title="' + esc(String(m.nome || '') + (String(m.matricula || '').trim() ? ' · ' + String(m.matricula).trim() : '')) + '">' + mensalRotuloGrade_(m) + '</td>';
       for (d = 1; d <= info.dias; d++) {
         var valor = diasG[String(d)] || '';
         var ci = mensalInfoCelula_(mat, d, valor, mensalEhFds_(info.ano, info.mes, d));
