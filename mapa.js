@@ -775,6 +775,7 @@
   });
   var camadaPoligonal = L.layerGroup().addTo(mapa);
   var camadaPoligonalEnviada = L.layerGroup().addTo(mapa);
+  var camadaPoligonalAuto = L.layerGroup().addTo(mapa);
   var camadaLimites = null;
   var camadaNomes = L.layerGroup();
   var pontos = [];          // todos os pontos recebidos
@@ -1069,6 +1070,7 @@
       mapa.fitBounds(bounds.pad(0.05));
     }
     atualizarRotulos();
+    agendarPoligonaisAuto_();
   }
 
   function atualizarRotulos() {
@@ -1137,12 +1139,12 @@
         camadaPoligonalEnviada.clearLayers();
         if (r && r.tem) {
           if (r.coords && r.coords.length === 2) {
-            L.polyline(r.coords, { color: '#ef6c00', weight: 3, opacity: 1 }).addTo(camadaPoligonalEnviada);
+            L.polyline(r.coords, { color: '#29b6f6', weight: 3, opacity: 1 }).addTo(camadaPoligonalEnviada);
           } else if (r.coords && r.coords.length > 2) {
-            L.polygon(r.coords, { color: '#ef6c00', weight: 2.5, opacity: 1, fillColor: '#ef6c00', fillOpacity: 0.18 }).addTo(camadaPoligonalEnviada);
+            L.polygon(r.coords, { color: '#29b6f6', weight: 2.5, opacity: 1, fillColor: '#29b6f6', fillOpacity: 0.18 }).addTo(camadaPoligonalEnviada);
           }
           el.innerHTML = '<b>Poligonal enviada:</b> ' + esc(r.data || '') +
-            (r.autor ? ' por ' + esc(r.autor) : '') + ' (contorno laranja)<br>' +
+            (r.autor ? ' por ' + esc(r.autor) : '') + ' (contorno azul claro)<br>' +
             '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Baixar arquivo</a> · ' +
             '<a href="#" onclick="enviarPoligonalClique();return false;">Substituir</a> · ' +
             '<a href="#" onclick="removerPoligonalClique();return false;">Remover</a>';
@@ -1323,6 +1325,149 @@
     camadaPoligonal.clearLayers();
     camadaPoligonalEnviada.clearLayers();
   });
+
+  /* ------------- poligonais automáticas (zoom >= 15) ------------- */
+  var ZOOM_POLIGONAL_AUTO = 15;
+  var TETO_POLIGONAL_AUTO = 20;
+  var cachePoligonalAuto = {};   // chave da demanda -> {orig, env, pronto, buscando, origOk, envOk}
+  var timerPoligonalAuto = null;
+
+  function demandaItemGrupoAuto_(it) {
+    if (it.ponto) {
+      var g = String(it.ponto.geocod || '');
+      if (!g) return null;
+      return { tipo: 'MC', chave: g, geocod: it.ponto.geocod, ck: 'MC:' + g.toUpperCase() };
+    }
+    if (it.tipo && it.chave) {
+      return { tipo: it.tipo, chave: String(it.chave), geocod: null, ck: it.tipo + ':' + String(it.chave) };
+    }
+    return null;
+  }
+
+  function candidatosPoligonalAuto_() {
+    if (mapa.getZoom() < ZOOM_POLIGONAL_AUTO) return [];
+    var bounds = mapa.getBounds();
+    var lista = [], vistos = {};
+    function add(d) {
+      if (!d || vistos[d.ck] || lista.length >= TETO_POLIGONAL_AUTO) return;
+      vistos[d.ck] = true;
+      lista.push(d);
+    }
+    function dentro(m) {
+      if (!m || typeof m.getLatLng !== 'function') return false;
+      var ll = m.getLatLng();
+      return !!ll && bounds.contains(ll);
+    }
+    [camadaPontos, camadaBalcao, camadaMpPj, camadaDenDdu].forEach(function (cg) {
+      if (!cg || typeof cg.eachLayer !== 'function') return;
+      cg.eachLayer(function (m) {
+        if (!dentro(m)) return;
+        if (m._grupo && m._grupo.itens) {
+          m._grupo.itens.forEach(function (it) { add(demandaItemGrupoAuto_(it)); });
+        } else if (m._ponto) {
+          var g = String(m._ponto.geocod || '');
+          if (g) add({ tipo: 'MC', chave: g, geocod: m._ponto.geocod, ck: 'MC:' + g.toUpperCase() });
+        } else if (m._demanda && m._demanda.tipo !== 'GRUPO' && m._demanda.chave) {
+          add({ tipo: m._demanda.tipo, chave: String(m._demanda.chave), geocod: null, ck: m._demanda.tipo + ':' + String(m._demanda.chave) });
+        }
+      });
+    });
+    return lista;
+  }
+
+  function desenharPoligonalAuto_() {
+    camadaPoligonalAuto.clearLayers();
+    if (mapa.getZoom() < ZOOM_POLIGONAL_AUTO) return;
+    candidatosPoligonalAuto_().forEach(function (d) {
+      var e = cachePoligonalAuto[d.ck];
+      if (!e) return;
+      if (e.orig) {
+        e.orig.forEach(function (pts) {
+          L.polygon(pts, {
+            color: '#f9a825', weight: 2, opacity: 1,
+            fillColor: '#f9a825', fillOpacity: 0.15
+          }).addTo(camadaPoligonalAuto);
+        });
+      }
+      if (e.env) {
+        if (e.env.length === 2) {
+          L.polyline(e.env, { color: '#29b6f6', weight: 3, opacity: 1 }).addTo(camadaPoligonalAuto);
+        } else if (e.env.length > 2) {
+          L.polygon(e.env, {
+            color: '#29b6f6', weight: 2.5, opacity: 1,
+            fillColor: '#29b6f6', fillOpacity: 0.18
+          }).addTo(camadaPoligonalAuto);
+        }
+      }
+    });
+  }
+
+  function buscarPoligonalAuto_(d) {
+    var e = cachePoligonalAuto[d.ck];
+    if (!e) {
+      e = cachePoligonalAuto[d.ck] = {
+        orig: null, env: null, pronto: false, buscando: false,
+        origOk: d.tipo !== 'MC', envOk: false
+      };
+    }
+    if (e.pronto || e.buscando) return;
+    e.buscando = true;
+    function concluir() {
+      if (e.origOk && e.envOk) { e.pronto = true; e.buscando = false; }
+      desenharPoligonalAuto_();
+    }
+    if (!e.origOk) {
+      google.script.run
+        .withSuccessHandler(function (lista) {
+          var polys = [];
+          (lista || []).forEach(function (item) {
+            poligonosDoKml(item.kml).forEach(function (pts) { polys.push(pts); });
+          });
+          e.orig = polys.length ? polys : null;
+          e.origOk = true;
+          concluir();
+        })
+        .withFailureHandler(function (erro) {
+          falhaAcesso(erro);
+          e.origOk = true;   // tentada: não retenta em loop
+          concluir();
+        })
+        .getPoligonal(d.geocod, TOKEN);
+    }
+    if (!e.envOk) {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          e.env = (r && r.tem && r.coords && r.coords.length >= 2) ? r.coords : null;
+          e.envOk = true;
+          concluir();
+        })
+        .withFailureHandler(function (erro) {
+          falhaAcesso(erro);
+          e.envOk = true;   // tentada: não retenta em loop
+          concluir();
+        })
+        .getPoligonalEnviada(TOKEN, d.tipo, String(d.chave));
+    }
+  }
+
+  function atualizarPoligonaisAuto_() {
+    if (mapa.getZoom() < ZOOM_POLIGONAL_AUTO) {
+      camadaPoligonalAuto.clearLayers();
+      return;
+    }
+    candidatosPoligonalAuto_().forEach(function (d) { buscarPoligonalAuto_(d); });
+    desenharPoligonalAuto_();
+  }
+
+  function agendarPoligonaisAuto_() {
+    if (timerPoligonalAuto) clearTimeout(timerPoligonalAuto);
+    timerPoligonalAuto = setTimeout(function () {
+      timerPoligonalAuto = null;
+      atualizarPoligonaisAuto_();
+    }, 400);
+  }
+  mapa.on('zoomend', agendarPoligonaisAuto_);
+  mapa.on('moveend', agendarPoligonaisAuto_);
 
   /* ------------------------------ busca ------------------------------ */
 
