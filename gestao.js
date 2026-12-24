@@ -225,8 +225,136 @@
   /* ---------------- escala mensal ---------------- */
   var MENSAL_CODIGOS = ['EQ1', 'EQ2', 'EQ3', 'GEP', 'MEI', 'SRA', 'F', 'FER'];
   var MENSAL_SERVICO = { EQ1: 1, EQ2: 1, EQ3: 1, GEP: 1, MEI: 1, SRA: 1 };
+  /* Horas do turno PADRÃO por código (mesmos turnos da geração das
+     diárias: equipes 07:00–17:00 = 10h; MEI 08:00–12:00 = 4h).
+     F/FER = sem horas. */
+  var MENSAL_HORAS = { EQ1: 10, EQ2: 10, EQ3: 10, GEP: 10, MEI: 4, SRA: 10 };
+  /* Turno padrão (faixa) de cada equipe — é contra ele que a célula
+     com turno escolhido é comparada pra ganhar o destaque de "fora
+     do padrão". */
+  var MENSAL_TURNO_PADRAO = { EQ1: '07:00-17:00', EQ2: '07:00-17:00', EQ3: '07:00-17:00', GEP: '07:00-17:00', MEI: '08:00-12:00', SRA: '07:00-17:00' };
+  /* Presets do seletor de turno da paleta (faixas "HH:MM-HH:MM"). */
+  var MENSAL_TURNO_PRESETS = ['07:00-17:00', '07:00-15:00', '08:00-12:00', '13:00-17:00', '19:00-07:00'];
+  /* Interligação com a Carga Horária (v33): getEscalaMensal devolve
+     `carga` = lançamentos da aba HORAS do mês, por matrícula/dia
+     ({ tipo, horas, inicio, fim }). Tipo diferente de SERVICO/EXTRA
+     é AUSÊNCIA e BLOQUEIA a célula da grade. Abreviações dos tipos
+     de ausência nesta tela (mapa próprio da Escala Mensal). */
+  var MENSAL_ABREV_CH = { FERIAS: 'FER', LICENCA: 'LIC', ATESTADO: 'ATE', FERIADO: 'FRD', PREMIO: 'FPR', CURSO: 'CUR', VIAGEM: 'VIA', FOLGA: 'FOL', OUTRO: 'OUT' };
+  function mensalEhAusenciaCh_(tipo) {
+    return !!tipo && tipo !== 'SERVICO' && tipo !== 'EXTRA';
+  }
+  function mensalCargaDia_(mat, dia) {
+    var dias = (mensalEstado.carga || {})[String(mat)] || {};
+    return dias[String(dia)] || null;
+  }
+  /* Lançamento de AUSÊNCIA da Carga Horária naquele dia (ou null):
+     é ele que bloqueia a célula — a ausência manda sobre a grade. */
+  function mensalBloqueio_(mat, dia) {
+    var cg = mensalCargaDia_(mat, dia);
+    return (cg && mensalEhAusenciaCh_(cg.tipo)) ? cg : null;
+  }
+  /* Valor da célula (contrato com a API): "<CODIGO>" no turno padrão
+     ou "<CODIGO>@<HH:MM>-<HH:MM>" com turno escolhido. Só código de
+     equipe tem sufixo; F/FER nunca. O CÓDIGO é a parte antes do "@". */
+  function mensalCodigoDe_(valor) {
+    return String(valor || '').split('@')[0];
+  }
+  function mensalTurnoDe_(valor) {
+    var v = String(valor || '');
+    var i = v.indexOf('@');
+    return i >= 0 ? v.slice(i + 1) : '';
+  }
+  /* Duração em horas de uma faixa "HH:MM-HH:MM"; turno que cruza a
+     meia-noite (19:00-07:00) soma 24h no fim. Inválida → null. */
+  function mensalDuracaoTurno_(turno) {
+    var m = String(turno || '').match(/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    var ini = Number(m[1]) * 60 + Number(m[2]);
+    var fim = Number(m[3]) * 60 + Number(m[4]);
+    return ((fim - ini + 1440) % 1440) / 60;
+  }
+  /* Horas EFETIVAS de um valor de célula: o sufixo manda; sem sufixo,
+     o padrão do código. Fora de serviço (F/FER/vazio) = 0. */
+  function mensalHorasValor_(valor) {
+    var cod = mensalCodigoDe_(valor);
+    if (!MENSAL_SERVICO[cod]) return 0;
+    var t = mensalTurnoDe_(valor);
+    if (t) {
+      var dur = mensalDuracaoTurno_(t);
+      if (dur !== null) return dur;
+    }
+    return MENSAL_HORAS[cod] || 0;
+  }
+  function mensalFmtH_(h) {
+    var v = Math.round((Number(h) || 0) * 10) / 10;
+    return String(v).replace('.', ',');
+  }
+  /* Monta o valor da célula a partir do código + sufixo escolhidos:
+     F/FER e código vazio nunca levam sufixo. */
+  function mensalValorCelula_(cod, sufixo) {
+    cod = String(cod || '');
+    if (!cod) return '';
+    if (!MENSAL_SERVICO[cod]) return cod;
+    return sufixo ? cod + '@' + sufixo : cod;
+  }
+  function mensalCelulaHtml_(valor) {
+    if (!valor) return '';
+    var cod = mensalCodigoDe_(valor);
+    var hh = mensalHorasValor_(valor);
+    var turno = mensalTurnoDe_(valor);
+    var alt = !!turno && turno !== (MENSAL_TURNO_PADRAO[cod] || '');
+    return esc(cod) + (hh ? ' <span class="mh' + (alt ? ' alt' : '') + '">' + (alt ? '•' : '') + mensalFmtH_(hh) + 'h</span>' : '');
+  }
+  /* Conteúdo + classe + title da célula da grade, já com a
+     interligação da Carga Horária: (1) dia de AUSÊNCIA na carga =
+     célula bloqueada com a abreviação do tipo (a grade é ignorada);
+     (2) com código na grade, a exibição da grade manda; (3) sem
+     grade mas com SERVICO/EXTRA na carga, mostra só as horas
+     lançadas lá ("8h CH"), como informação — não é editável aqui. */
+  function mensalInfoCelula_(mat, dia, valor, fds) {
+    var bloq = mensalBloqueio_(mat, dia);
+    if (bloq) {
+      return {
+        html: '<span class="mbl">' + esc(MENSAL_ABREV_CH[bloq.tipo] || 'OUT') + '</span>',
+        cls: 'mcel bloq' + (fds ? ' fds' : ''),
+        title: 'Carga Horária: ' + bloq.tipo + ' — altere na tela da Carga Horária'
+      };
+    }
+    if (valor) {
+      return { html: mensalCelulaHtml_(valor), cls: 'mcel c-' + mensalCodigoDe_(valor) + (fds ? ' fds' : ''), title: '' };
+    }
+    var cg = mensalCargaDia_(mat, dia);
+    if (cg && !mensalEhAusenciaCh_(cg.tipo)) {
+      return {
+        html: '<span class="mch">' + mensalFmtH_(cg.horas) + 'h CH</span>',
+        cls: 'mcel ch' + (fds ? ' fds' : ''),
+        title: 'Carga Horária: ' + cg.tipo + (cg.inicio && cg.fim ? ' ' + cg.inicio + '–' + cg.fim : '')
+      };
+    }
+    return { html: '', cls: 'mcel' + (fds ? ' fds' : ''), title: '' };
+  }
+  function mensalNomeGrade_(m) {
+    var ng = String((m && m.nomeGuerra) || '').trim();
+    var nome = ng || String(m.nome).split(' ').slice(0, 2).join(' ');
+    return (String(m.pg || '') + ' ' + nome).trim();
+  }
   var MENSAL_LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-  var mensalEstado = { mes: '', grade: {}, codigoSel: 'EQ1', pintando: false, suja: false, atualizacao: '' };
+  var mensalEstado = { mes: '', grade: {}, carga: {}, avisoBloq: false, codigoSel: 'EQ1', turnoSel: '', turnoPers: { ini: '', fim: '' }, pintando: false, suja: false, atualizacao: '' };
+
+  /* Sufixo de turno escolhido na paleta: '' = padrão da equipe;
+     'pers' monta a faixa dos dois inputs de hora (só vale com
+     início e fim preenchidos e diferentes). */
+  function mensalSufixoAtual_() {
+    var sel = mensalEstado.turnoSel || '';
+    if (!sel) return '';
+    if (sel === 'pers') {
+      var p = mensalEstado.turnoPers || {};
+      if (p.ini && p.fim && p.ini !== p.fim) return p.ini + '-' + p.fim;
+      return '';
+    }
+    return sel;
+  }
 
   function mensalInfoMes_(mesStr) {
     var p = String(mesStr || '').split('-');
@@ -283,24 +411,85 @@
     });
     return nova;
   }
-  function mensalTotais_(grade, matriculas, ano, mes, diasNoMes) {
-    var porMilitar = {}, porDia = [], zero = [];
-    var d, cod;
-    for (d = 1; d <= diasNoMes; d++) porDia[d] = 0;
+  function mensalTotais_(grade, matriculas, ano, mes, diasNoMes, carga) {
+    var porMilitar = {}, porDia = [], porDiaHoras = [], zero = [];
+    var d, cod, hh;
+    for (d = 1; d <= diasNoMes; d++) { porDia[d] = 0; porDiaHoras[d] = 0; }
     (matriculas || []).forEach(function (mat) {
       var dias = (grade || {})[mat] || {};
-      var t = { servico: 0, folgas: 0, fds: 0 };
+      var diasC = (carga || {})[mat] || {};
+      var t = { servico: 0, horas: 0, folgas: 0, fds: 0, ausencias: 0, ausPorTipo: {} };
       for (d = 1; d <= diasNoMes; d++) {
-        cod = dias[String(d)] || '';
+        /* Dia de AUSÊNCIA na Carga Horária: a grade é ignorada —
+           não conta serviço nem folga, só entra na contagem de
+           ausências do militar (com a quebra por tipo). */
+        var cg = diasC[String(d)];
+        if (cg && mensalEhAusenciaCh_(cg.tipo)) {
+          t.ausencias++;
+          t.ausPorTipo[cg.tipo] = (t.ausPorTipo[cg.tipo] || 0) + 1;
+          continue;
+        }
+        /* Serviço/folga/FDS olham só o CÓDIGO (antes do "@"); as
+           horas somam a duração EFETIVA do valor (sufixo manda).
+           As horas de SERVICO/EXTRA da carga NÃO entram aqui. */
+        cod = mensalCodigoDe_(dias[String(d)] || '');
         if (MENSAL_SERVICO[cod]) {
           t.servico++; porDia[d]++;
+          hh = mensalHorasValor_(dias[String(d)] || '');
+          t.horas += hh;
+          porDiaHoras[d] += hh;
           if (mensalEhFds_(ano, mes, d)) t.fds++;
         } else if (cod === 'F') t.folgas++;
       }
       porMilitar[mat] = t;
     });
     for (d = 1; d <= diasNoMes; d++) if (!porDia[d]) zero.push(d);
-    return { porMilitar: porMilitar, porDia: porDia, zero: zero };
+    return { porMilitar: porMilitar, porDia: porDia, porDiaHoras: porDiaHoras, zero: zero };
+  }
+  /* Texto da célula de totais do militar (+ "Ausências CH: N" só
+     quando há ausência vinda da Carga Horária). */
+  function mensalTotaisTexto_(tm) {
+    tm = tm || {};
+    var txt = 'Serviço: ' + (tm.servico || 0) + ' · Horas: ' + mensalFmtH_(tm.horas || 0) + 'h · Folgas: ' + (tm.folgas || 0) + ' · FDS: ' + (tm.fds || 0);
+    if (tm.ausencias) txt += ' · Ausências CH: ' + tm.ausencias;
+    return txt;
+  }
+  /* Quebra das ausências por tipo, pro title da célula de totais. */
+  function mensalTotaisTitle_(tm) {
+    var por = (tm && tm.ausPorTipo) || {};
+    var ordem = ['FERIAS', 'LICENCA', 'ATESTADO', 'FERIADO', 'PREMIO', 'CURSO', 'VIAGEM', 'FOLGA', 'OUTRO'];
+    var partes = [];
+    ordem.forEach(function (tp) { if (por[tp]) partes.push(tp + ': ' + por[tp]); });
+    Object.keys(por).forEach(function (tp) { if (ordem.indexOf(tp) < 0) partes.push(tp + ': ' + por[tp]); });
+    return partes.length ? 'Ausências da Carga Horária — ' + partes.join(' · ') : '';
+  }
+  /* Total de dias de ausência puxados da Carga Horária no mês. */
+  function mensalTotalBloqueados_() {
+    var n = 0;
+    var carga = mensalEstado.carga || {};
+    Object.keys(carga).forEach(function (mat) {
+      var dias = carga[mat] || {};
+      Object.keys(dias).forEach(function (d) {
+        if (dias[d] && mensalEhAusenciaCh_(dias[d].tipo)) n++;
+      });
+    });
+    return n;
+  }
+  /* Grade que vai no salvarEscalaMensal: os dias bloqueados pela
+     Carga Horária são EXCLUÍDOS do payload — a grade não carrega
+     valor escondido por baixo da ausência. */
+  function mensalGradeParaSalvar_() {
+    var limpa = {};
+    Object.keys(mensalEstado.grade || {}).forEach(function (mat) {
+      var dias = mensalEstado.grade[mat] || {};
+      var nd = {};
+      Object.keys(dias).forEach(function (d) {
+        if (mensalBloqueio_(mat, d)) return;
+        if (dias[d]) nd[d] = dias[d];
+      });
+      if (Object.keys(nd).length) limpa[mat] = nd;
+    });
+    return limpa;
   }
 
   function mensalMilitares_() {
@@ -316,8 +505,16 @@
     var el = document.getElementById('mensalStatus');
     if (!el) return;
     var txt = mensalEstado.atualizacao || 'Ainda não há gravação para este mês.';
+    var nBloq = mensalTotalBloqueados_();
+    if (nBloq) txt += ' · ' + nBloq + ' dias puxados da Carga Horária';
     if (mensalEstado.suja) txt += ' · alterações não salvas';
     el.textContent = txt;
+  }
+  function mensalTurnoUi_() {
+    var sel = document.getElementById('mensalTurnoSel');
+    if (sel) sel.disabled = !MENSAL_SERVICO[mensalEstado.codigoSel || ''];
+    var box = document.getElementById('mensalTurnoPersBox');
+    if (box) box.style.display = (mensalEstado.turnoSel === 'pers') ? '' : 'none';
   }
   function montarPaletaMensal_() {
     var pal = document.getElementById('mensalPaleta');
@@ -328,14 +525,38 @@
       h += '<button type="button" class="pal-btn c-' + cod + (cod === mensalEstado.codigoSel ? ' sel' : '') + '" data-cod="' + cod + '">' + cod + '</button>';
     });
     h += '<button type="button" class="pal-btn pal-limpar" data-cod="">Limpar</button>';
+    h += '<span class="sub" style="margin-left:10px">Turno:</span>';
+    h += '<select id="mensalTurnoSel" class="mensal-turno-sel">';
+    h += '<option value=""' + (!mensalEstado.turnoSel ? ' selected' : '') + '>Padrão da equipe</option>';
+    MENSAL_TURNO_PRESETS.forEach(function (t) {
+      h += '<option value="' + t + '"' + (mensalEstado.turnoSel === t ? ' selected' : '') + '>' + t.replace('-', '–') + ' (' + mensalFmtH_(mensalDuracaoTurno_(t)) + 'h)</option>';
+    });
+    h += '<option value="pers"' + (mensalEstado.turnoSel === 'pers' ? ' selected' : '') + '>Personalizado…</option>';
+    h += '</select>';
+    h += '<span class="mensal-turno-pers" id="mensalTurnoPersBox" style="display:none">'
+      + '<input type="time" id="mensalTurnoIni" value="' + esc(mensalEstado.turnoPers.ini || '') + '"> – '
+      + '<input type="time" id="mensalTurnoFim" value="' + esc(mensalEstado.turnoPers.fim || '') + '"></span>';
     pal.innerHTML = h;
     pal.querySelectorAll('.pal-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         mensalEstado.codigoSel = b.getAttribute('data-cod') || '';
         pal.querySelectorAll('.pal-btn').forEach(function (x) { x.classList.remove('sel'); });
         b.classList.add('sel');
+        mensalTurnoUi_();
       });
     });
+    var selT = document.getElementById('mensalTurnoSel');
+    if (selT) selT.addEventListener('change', function () {
+      mensalEstado.turnoSel = selT.value || '';
+      mensalTurnoUi_();
+    });
+    [['mensalTurnoIni', 'ini'], ['mensalTurnoFim', 'fim']].forEach(function (par) {
+      var inp = document.getElementById(par[0]);
+      if (inp) inp.addEventListener('change', function () {
+        mensalEstado.turnoPers[par[1]] = inp.value || '';
+      });
+    });
+    mensalTurnoUi_();
   }
   function desenharGradeMensal() {
     montarPaletaMensal_();
@@ -345,7 +566,7 @@
     if (!info) { t.innerHTML = ''; return; }
     var mils = mensalMilitares_();
     var mats = mils.map(function (m) { return String(m.matricula); });
-    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias);
+    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias, mensalEstado.carga);
     var d, ds, fn, fds;
     var h = '<thead><tr><th class="nome">Militar</th>';
     for (d = 1; d <= info.dias; d++) {
@@ -359,17 +580,19 @@
     mils.forEach(function (m) {
       var mat = String(m.matricula);
       var diasG = mensalEstado.grade[mat] || {};
-      h += '<tr><td class="nome">' + esc(m.pg) + ' ' + esc(String(m.nome).split(' ').slice(0, 2).join(' ')) + '</td>';
+      h += '<tr><td class="nome">' + esc(mensalNomeGrade_(m)) + '</td>';
       for (d = 1; d <= info.dias; d++) {
-        var cod = diasG[String(d)] || '';
-        h += '<td class="mcel' + (cod ? ' c-' + cod : '') + (mensalEhFds_(info.ano, info.mes, d) ? ' fds' : '') + '" data-mat="' + esc(mat) + '" data-dia="' + d + '">' + esc(cod) + '</td>';
+        var valor = diasG[String(d)] || '';
+        var ci = mensalInfoCelula_(mat, d, valor, mensalEhFds_(info.ano, info.mes, d));
+        h += '<td class="' + ci.cls + '" data-mat="' + esc(mat) + '" data-dia="' + d + '"' + (ci.title ? ' title="' + esc(ci.title) + '"' : '') + '>' + ci.html + '</td>';
       }
-      var tm = tot.porMilitar[mat] || { servico: 0, folgas: 0, fds: 0 };
-      h += '<td class="totais" data-tot="' + esc(mat) + '">Serviço: ' + tm.servico + ' · Folgas: ' + tm.folgas + ' · FDS: ' + tm.fds + '</td></tr>';
+      var tm = tot.porMilitar[mat] || { servico: 0, horas: 0, folgas: 0, fds: 0, ausencias: 0, ausPorTipo: {} };
+      var tmTit = mensalTotaisTitle_(tm);
+      h += '<td class="totais" data-tot="' + esc(mat) + '"' + (tmTit ? ' title="' + esc(tmTit) + '"' : '') + '>' + mensalTotaisTexto_(tm) + '</td></tr>';
     });
     h += '</tbody><tfoot><tr><td class="nome">Em serviço no dia</td>';
     for (d = 1; d <= info.dias; d++) {
-      h += '<td data-fdia="' + d + '">' + (tot.porDia[d] || 0) + '</td>';
+      h += '<td data-fdia="' + d + '">' + (tot.porDia[d] || 0) + (tot.porDiaHoras[d] ? ' · ' + mensalFmtH_(tot.porDiaHoras[d]) + 'h' : '') + '</td>';
     }
     h += '<td></td></tr></tfoot>';
     t.innerHTML = h;
@@ -379,27 +602,47 @@
     var t = document.getElementById('gradeMensal');
     if (!info || !t) return;
     var mats = mensalMilitares_().map(function (m) { return String(m.matricula); });
-    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias);
+    var tot = mensalTotais_(mensalEstado.grade, mats, info.ano, info.mes, info.dias, mensalEstado.carga);
     mats.forEach(function (mat) {
       var el = t.querySelector('[data-tot="' + mat + '"]');
       var tm = tot.porMilitar[mat];
-      if (el && tm) el.textContent = 'Serviço: ' + tm.servico + ' · Folgas: ' + tm.folgas + ' · FDS: ' + tm.fds;
+      if (el && tm) {
+        el.textContent = mensalTotaisTexto_(tm);
+        var tmTit = mensalTotaisTitle_(tm);
+        if (tmTit) el.setAttribute('title', tmTit); else el.removeAttribute('title');
+      }
     });
     for (var d = 1; d <= info.dias; d++) {
       var f = t.querySelector('[data-fdia="' + d + '"]');
-      if (f) f.textContent = tot.porDia[d] || 0;
+      if (f) f.textContent = (tot.porDia[d] || 0) + (tot.porDiaHoras[d] ? ' · ' + mensalFmtH_(tot.porDiaHoras[d]) + 'h' : '');
       var cab = t.querySelector('th.dcab[data-dia="' + d + '"]');
       if (cab) cab.classList.toggle('zero', tot.zero.indexOf(d) >= 0);
     }
   }
   function mensalAplicar_(td) {
     var mat = td.getAttribute('data-mat'), dia = td.getAttribute('data-dia');
-    var cod = mensalEstado.codigoSel || '';
+    /* Célula bloqueada pela Carga Horária (ausência no dia): clique
+       e arrasto passam sem alterar nada; o aviso sai UMA vez por
+       carregamento, na linha de mensagens da tela. */
+    if (mensalBloqueio_(mat, dia)) {
+      if (!mensalEstado.avisoBloq) {
+        mensalEstado.avisoBloq = true;
+        var msgB = document.getElementById('msgMensal');
+        if (msgB) msgB.textContent = 'Dia bloqueado pela Carga Horária (férias etc.) — alteração é lá';
+      }
+      return;
+    }
+    /* O valor pintado é o código + o turno escolhido na paleta
+       (sufixo "@HH:MM-HH:MM"); F/FER e a borracha nunca levam
+       sufixo — quem monta isso é o mensalValorCelula_. */
+    var valor = mensalValorCelula_(mensalEstado.codigoSel || '', mensalSufixoAtual_());
     if (!mensalEstado.grade[mat]) mensalEstado.grade[mat] = {};
-    if (cod) mensalEstado.grade[mat][dia] = cod; else delete mensalEstado.grade[mat][dia];
+    if (valor) mensalEstado.grade[mat][dia] = valor; else delete mensalEstado.grade[mat][dia];
     var info = mensalInfoMes_(mensalMesAtual_());
-    td.textContent = cod;
-    td.className = 'mcel' + (cod ? ' c-' + cod : '') + (info && mensalEhFds_(info.ano, info.mes, Number(dia)) ? ' fds' : '');
+    var ci = mensalInfoCelula_(mat, dia, valor, !!(info && mensalEhFds_(info.ano, info.mes, Number(dia))));
+    td.innerHTML = ci.html;
+    td.className = ci.cls;
+    if (ci.title) td.setAttribute('title', ci.title); else td.removeAttribute('title');
     mensalEstado.suja = true;
     mensalStatus_();
     mensalRecalcular_();
@@ -414,6 +657,8 @@
       msg.textContent = '';
       mensalEstado.mes = mes;
       mensalEstado.grade = (r && r.grade) || {};
+      mensalEstado.carga = (r && r.carga) || {};
+      mensalEstado.avisoBloq = false;
       mensalEstado.suja = false;
       mensalEstado.atualizacao = (r && r.atualizadoEm)
         ? 'Última gravação: ' + r.atualizadoEm + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')
@@ -486,7 +731,7 @@
   document.getElementById('btnSalvarMensal').addEventListener('click', function () {
     var msg = document.getElementById('msgMensal');
     msg.textContent = 'Salvando...';
-    p4Chamar('salvarEscalaMensal', [TOKEN, { mes: mensalMesAtual_(), gp: gp(), grade: mensalEstado.grade }], function (r) {
+    p4Chamar('salvarEscalaMensal', [TOKEN, { mes: mensalMesAtual_(), gp: gp(), grade: mensalGradeParaSalvar_() }], function (r) {
       mensalEstado.suja = false;
       mensalEstado.atualizacao = (r && r.atualizadoEm)
         ? 'Última gravação: ' + r.atualizadoEm + (r.atualizadoPor ? ' por ' + r.atualizadoPor : '')
@@ -510,6 +755,12 @@
       if (ger.length) txt += ' Gerados: ' + listaBR(ger) + '.';
       if (ja.length) txt += ' Já existiam: ' + listaBR(ja) + '.';
       if (sem.length) txt += ' Sem efetivo: ' + listaBR(sem) + '.';
+      var bloqCarga = r.bloqueadosCarga || [];
+      if (bloqCarga.length) {
+        txt += ' Bloqueados pela Carga Horária: ' + bloqCarga.length + ' (' + bloqCarga.map(function (b) {
+          return (b.nome || '') + ' em ' + dataBR(b.data) + ' — ' + (b.tipo || '');
+        }).join('; ') + ').';
+      }
       msg.textContent = txt;
     }, function (e) {
       if (falhaAcesso(e)) return;
@@ -1042,6 +1293,7 @@
       m ? 'Ficha — ' + m.pg + ' ' + m.nome : 'Novo militar';
     var v = function (id, val) { document.getElementById(id).value = val || ''; };
     v('mMatricula', m && m.matricula); v('mPg', m && m.pg); v('mNome', m && m.nome);
+    v('mNomeGuerra', m && m.nomeGuerra);
     v('mTelefone', m && m.telefone); v('mCpf', m && m.cpf); v('mEndereco', m && m.endereco);
     document.getElementById('mRegime').value = m ? m.regime : 'OPERACIONAL';
     document.getElementById('mOrdem').value = (m && m.ordem && m.ordem !== 999) ? m.ordem : '';
@@ -1106,7 +1358,7 @@
     var g = function (id) { return document.getElementById(id).value.trim(); };
     var m = {
       linha: militarEditando ? militarEditando.linha : null,
-      matricula: g('mMatricula'), pg: g('mPg'), nome: g('mNome'), gp: gp(),
+      matricula: g('mMatricula'), pg: g('mPg'), nome: g('mNome'), nomeGuerra: g('mNomeGuerra'), gp: gp(),
       telefone: g('mTelefone'), cpf: g('mCpf'), endereco: g('mEndereco'),
       ordem: g('mOrdem'), regime: document.getElementById('mRegime').value,
       ativo: document.getElementById('mAtivo').checked,
