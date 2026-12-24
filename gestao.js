@@ -917,10 +917,12 @@
           return (b.nome || '') + ' em ' + dataBR(b.data) + ' — ' + (b.tipo || '');
         }).join('; ') + ').';
       }
-      var cargaLanc = r.cargaLancados || 0, cargaJa = r.cargaJaExistia || 0;
-      if (cargaLanc > 0 || cargaJa > 0) {
-        txt += ' Carga Horária: ' + cargaLanc + ' lançamentos criados · ' + cargaJa + ' já existiam (pulados).';
-      }
+      var cargaPartes = [];
+      if (r.cargaLancados > 0) cargaPartes.push(r.cargaLancados + ' lançamentos criados');
+      if (r.cargaAtualizados > 0) cargaPartes.push(r.cargaAtualizados + ' atualizados');
+      if (r.cargaRemovidosCarga > 0) cargaPartes.push(r.cargaRemovidosCarga + ' removidos');
+      if (r.cargaJaExistia > 0) cargaPartes.push(r.cargaJaExistia + ' já existiam (pulados)');
+      if (cargaPartes.length) txt += ' Carga Horária: ' + cargaPartes.join(' · ') + '.';
       msg.textContent = txt;
     }, function (e) {
       if (falhaAcesso(e)) return;
