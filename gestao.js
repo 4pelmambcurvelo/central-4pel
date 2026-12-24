@@ -399,6 +399,134 @@
     });
     return grade;
   }
+  /* Replicar no padrão (v34): as equipes operacionais trabalham
+     num ciclo de 14 dias — a semana seguinte à de referência é o
+     ESPELHO da anterior (dia de serviço vira folga e vice-versa,
+     mesmo código de equipe); a administração (SRA) é seg–sex em
+     todas as semanas. Tudo por SEMANA DO CALENDÁRIO (seg–dom) e
+     pelo DIA DA SEMANA real de cada data — nada de blocos
+     posicionais de 7 dias a partir do dia 1.
+     Por militar, a partir do que ELE já pintou no mês:
+     - F ou FER pintado em QUALQUER dia (ou mistura de SRA com
+       código de equipe, caso ambíguo) → fica FORA da replicação
+       (nem limpo nem replicado) e volta em `fora` pro aviso.
+     - Sem nada pintado → não é tocado (nem listado).
+     - OPERACIONAL (só códigos de equipe): a semana de referência
+       é a primeira semana do calendário com algum dia pintado com
+       código de equipe. Fase 1 = conjunto dos dias da semana
+       trabalhados nela; fase 2 = o complemento (os outros dias
+       da semana). As semanas alternam a fase a partir da
+       referência, nos DOIS sentidos (a semana anterior à
+       referência é fase 2). Preenche SOMENTE dia vazio: recebe o
+       código de equipe predominante dele na semana de referência
+       (empate → o do primeiro dia de serviço) SE o dia da semana
+       da data pertence ao conjunto da fase daquela semana; senão
+       fica vazio. Dia preenchido aqui entra com o código PURO
+       (turno padrão — estava vazio, não há valor pra copiar);
+       dia já pintado NUNCA é sobrescrito nem apagado (a exceção
+       dele manda, mesmo em dia de fase contrária).
+     - ADMINISTRATIVO (só SRA): preenche os dias vazios de
+       segunda a sexta (dia da semana real) de TODAS as semanas,
+       com o sufixo predominante dos SRA já pintados (empate → o
+       do primeiro dia; sem sufixo → código puro); sábado/domingo
+       vazios ficam vazios.
+     Dia bloqueado pela Carga Horária (ausência) NUNCA é escrito.
+     Devolve { grade, op, adm, fora: [matricula], preenchidos }. */
+  function mensalReplicarPadrao_(grade, carga, ano, mes, diasNoMes) {
+    grade = grade || {};
+    carga = carga || {};
+    var res = { grade: grade, op: 0, adm: 0, fora: [], preenchidos: 0 };
+    /* Semanas do calendário: pra cada dia, o dia da semana real
+       (getDay: 0=dom..6=sáb) e a segunda-feira da sua semana
+       (pode cair no mês anterior — é só a chave do grupo). */
+    var dowDe = {}, iniDe = {}, inicios = [];
+    for (var d0 = 1; d0 <= diasNoMes; d0++) {
+      var dw0 = new Date(ano, mes - 1, d0).getDay();
+      var in0 = d0 - ((dw0 + 6) % 7);
+      dowDe[d0] = dw0;
+      iniDe[d0] = in0;
+      if (inicios.indexOf(in0) < 0) inicios.push(in0);
+    }
+    inicios.sort(function (a, b) { return a - b; });
+    function bloqueado(mat, d) {
+      var cg = (carga[mat] || {})[String(d)];
+      return !!(cg && mensalEhAusenciaCh_(cg.tipo));
+    }
+    function ehEquipe(cod) { return !!MENSAL_SERVICO[cod] && cod !== 'SRA'; }
+    Object.keys(grade).forEach(function (mat) {
+      var dias = grade[mat] || {};
+      var temFF = false, temSra = false, temEquipe = false;
+      Object.keys(dias).forEach(function (ds) {
+        var cod = mensalCodigoDe_(dias[ds]);
+        if (cod === 'F' || cod === 'FER') temFF = true;
+        else if (cod === 'SRA') temSra = true;
+        else if (ehEquipe(cod)) temEquipe = true;
+      });
+      if (temFF || (temSra && temEquipe)) { res.fora.push(mat); return; }
+      if (!temSra && !temEquipe) return;
+      var d, cod, suf;
+      if (temSra) {
+        /* Administrativo: seg–sex em todas as semanas. */
+        var contSuf = {}, sufSra = '', melhorSuf = -1;
+        for (d = 1; d <= diasNoMes; d++) {
+          if (mensalCodigoDe_(dias[String(d)] || '') !== 'SRA') continue;
+          suf = mensalTurnoDe_(dias[String(d)]);
+          contSuf[suf] = (contSuf[suf] || 0) + 1;
+        }
+        /* contSuf nasce em ordem cronológica: no empate fica o
+           sufixo do primeiro dia pintado. */
+        Object.keys(contSuf).forEach(function (s) {
+          if (contSuf[s] > melhorSuf) { melhorSuf = contSuf[s]; sufSra = s; }
+        });
+        var valorSra = mensalValorCelula_('SRA', sufSra);
+        for (d = 1; d <= diasNoMes; d++) {
+          if (dowDe[d] === 0 || dowDe[d] === 6) continue;
+          if (dias[String(d)] || bloqueado(mat, d)) continue;
+          dias[String(d)] = valorSra;
+          res.preenchidos++;
+        }
+        res.adm++;
+        return;
+      }
+      /* Operacional: acha a semana de referência (a primeira do
+         calendário com código de equipe pintado). */
+      var refIni = null, refIdx = -1;
+      for (var iw = 0; iw < inicios.length && refIni === null; iw++) {
+        for (d = 1; d <= diasNoMes; d++) {
+          if (iniDe[d] !== inicios[iw]) continue;
+          if (ehEquipe(mensalCodigoDe_(dias[String(d)] || ''))) { refIni = inicios[iw]; refIdx = iw; break; }
+        }
+      }
+      if (refIni === null) return;
+      /* Fase 1 e código predominante, da semana de referência. */
+      var fase1 = {}, contCod = {}, codFill = '';
+      for (d = 1; d <= diasNoMes; d++) {
+        if (iniDe[d] !== refIni) continue;
+        cod = mensalCodigoDe_(dias[String(d)] || '');
+        if (!ehEquipe(cod)) continue;
+        fase1[dowDe[d]] = true;
+        contCod[cod] = (contCod[cod] || 0) + 1;
+      }
+      var melhorCod = -1;
+      /* contCod nasce em ordem cronológica: no empate fica o
+         código do primeiro dia de serviço da referência. */
+      Object.keys(contCod).forEach(function (c) {
+        if (contCod[c] > melhorCod) { melhorCod = contCod[c]; codFill = c; }
+      });
+      /* Preenche os vazios do mês inteiro, semana a semana: a
+         fase alterna a partir da referência (distância par =
+         fase 1, ímpar = fase 2), nos dois sentidos. */
+      for (d = 1; d <= diasNoMes; d++) {
+        if (dias[String(d)] || bloqueado(mat, d)) continue;
+        var dist = inicios.indexOf(iniDe[d]) - refIdx;
+        var ehFase1 = (Math.abs(dist) % 2 === 0);
+        var naFase = ehFase1 ? !!fase1[dowDe[d]] : !fase1[dowDe[d]];
+        if (naFase) { dias[String(d)] = codFill; res.preenchidos++; }
+      }
+      res.op++;
+    });
+    return res;
+  }
   function mensalAplicarAnterior_(gradeAnterior, matriculas, diasNoMes) {
     var nova = {};
     (matriculas || []).forEach(function (mat) {
@@ -698,6 +826,25 @@
     mensalStatus_();
     desenharGradeMensal();
     document.getElementById('msgMensal').textContent = 'Primeira semana replicada para o mês inteiro (ainda não salvo).';
+  });
+  document.getElementById('btnMensalPadrao').addEventListener('click', function () {
+    var info = mensalInfoMes_(mensalMesAtual_());
+    if (!info) return;
+    if (!confirm('Replicar no padrão? A partir da semana de referência de cada militar, as semanas alternam: uma igual, a seguinte espelhada (quem trabalhava, folga; quem folgava, trabalha); SRA = seg–sex. Dia já pintado nunca é alterado e quem tem F/FER no mês fica fora.')) return;
+    var r = mensalReplicarPadrao_(mensalEstado.grade, mensalEstado.carga, info.ano, info.mes, info.dias);
+    var msg = document.getElementById('msgMensal');
+    if (r.preenchidos) {
+      mensalEstado.suja = true;
+      mensalStatus_();
+      desenharGradeMensal();
+    }
+    var txt = 'Padrão replicado (ainda não salvo): ' + r.op + ' operacionais, ' + r.adm + ' administrativos, ' + r.preenchidos + ' dias preenchidos.';
+    if (r.fora.length) {
+      var porMat = {};
+      mensalMilitares_().forEach(function (m) { porMat[String(m.matricula)] = mensalNomeGrade_(m); });
+      txt += ' Ficaram fora — confira na mão: ' + r.fora.map(function (mat) { return porMat[mat] || mat; }).join(', ') + '.';
+    }
+    msg.textContent = txt;
   });
   document.getElementById('btnMensalCopiarAnterior').addEventListener('click', function () {
     var mes = mensalMesAtual_();
