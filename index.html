@@ -580,6 +580,22 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   </div>
 
   <div class="secao">
+    <h2>Ano</h2>
+    <div id="listaAnos"></div>
+  </div>
+
+  <div class="secao">
+    <h2>Situação</h2>
+    <select id="selSituacao" class="sel-lista">
+      <option value="" selected>Todos</option>
+      <option value="pendentes">Pendentes</option>
+      <option value="andamento">Em atendimento</option>
+      <option value="atendidos">Atendidos</option>
+      <option value="semlocal">Não georreferenciado</option>
+    </select>
+  </div>
+
+  <div class="secao">
     <h2>Cartão programa</h2>
     <div id="linhaCartaoGp" style="display:none;margin-bottom:6px">
       <select id="selCartaoGp" class="sel-lista">
@@ -596,17 +612,7 @@ input:focus, select:focus, textarea:focus{ outline:2px solid var(--caqui); outli
   <div class="secao">
     <button class="menu-toggle" id="btnFiltros">Filtros <span class="seta">▸</span></button>
     <div id="corpoFiltros" style="display:none">
-      <h2>Ano</h2>
-      <div id="listaAnos"></div>
-      <h2 style="margin-top:10px;">Situação</h2>
-      <select id="selSituacao" class="sel-lista">
-        <option value="" selected>Todos</option>
-        <option value="pendentes">Pendentes</option>
-        <option value="andamento">Em atendimento</option>
-        <option value="atendidos">Atendidos</option>
-        <option value="semlocal">Não georreferenciado</option>
-      </select>
-      <h2 style="margin-top:10px;">Mapa de fundo</h2>
+      <h2>Mapa de fundo</h2>
       <select id="selFundo" class="sel-lista">
         <option value="mapa" selected>Mapa (ruas)</option>
         <option value="satelite">Satélite</option>
