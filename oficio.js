@@ -93,7 +93,7 @@
     host.innerHTML =
       '<div class="of-grid">' +
       '<div class="of-form">' +
-      '<div class="of-linha"><div><label>Número</label><input type="text" id="of-numero" placeholder="006"></div>' +
+      '<div class="of-linha"><div><label>Número</label><input type="text" id="of-numero" placeholder="Ex.: 007"></div>' +
       '<div><label>Ano</label><input type="text" id="of-ano" value="' + hoje.getFullYear() + '"></div>' +
       '<div><label>Data</label><input type="date" id="of-data" value="' + iso + '"></div></div>' +
       '<label>Destinatário (cargo e órgão)</label><input type="text" id="of-destinatario" value="À Exma. Juíza de Direito da 1ª Vara Cível da Comarca de Curvelo">' +
