@@ -1483,7 +1483,7 @@
   function buscar() {
     var pgD = document.getElementById('pg-demandas');
     if (pgD && !pgD.classList.contains('ativa')) mostrarPagina('demandas');
-    if (!pontos.length && !balcaoItens.length && !oficiosItens.length && buscarTentativas < 6) {
+    if (!pontos.length && !balcaoItens.length && !oficiosItens.length && !denDduItens.length && buscarTentativas < 6) {
       buscarTentativas++;
       setTimeout(buscar, 700);
       return;
@@ -1586,6 +1586,40 @@
       if (mo) {
         irAoMarcador(mo);
         if (moIx >= 0) setTimeout(function () { p4GrupoAbrir(mo._grupo.id, moIx); }, 1400);
+        return;
+      }
+    }
+
+    /* DEN/DDU — por código (aceita "4020", "DEN 4020" ou "DEN4020") */
+    var dAch = null, dScore = -1;
+    var termoJunto = termo.replace(/\s+/g, '');
+    denDduItens.forEach(function (x) {
+      var cod = String(x.codigo || '').toUpperCase();
+      if (!cod) return;
+      var exato = (cod === termo || (x.tipo + ' ' + cod) === termo || (x.tipo + cod) === termoJunto || cod === termoDig);
+      var contem = termo.length >= 3 && cod.indexOf(termo) >= 0;
+      if (!exato && !contem) return;
+      var sc = 0;
+      if (exato) sc += 4;
+      if (x.lat !== null && x.lat !== undefined) sc += 2;
+      if (x.status !== 'FINALIZADA') sc += 1;
+      if (sc > dScore) { dScore = sc; dAch = x; }
+    });
+    if (dAch) {
+      var selD3 = document.getElementById('selDemandas');
+      if (selD3 && selD3.value !== 'todas' && selD3.value !== 'denddu') { selD3.value = 'denddu'; aplicarTipoDemanda(); }
+      if (grupSelecionado !== 'TODOS' && dAch.gp !== grupSelecionado) selecionarGrupamento(dAch.gp, false);
+      if (denDduSemLocal_(dAch) && situacaoFiltro() !== 'semlocal') {
+        document.getElementById('selSituacao').value = 'semlocal';
+        desenhar(false);
+      }
+      var md = marcadoresDenDdu[dAch.tipo + ':' + dAch.codigo];
+      if (md) {
+        irAoMarcador(md);
+        if (md._grupo) {
+          var ixD = idxGrupoChave_(md, dAch.codigo);
+          if (ixD >= 0) setTimeout(function () { p4GrupoAbrir(md._grupo.id, ixD); }, 1400);
+        }
         return;
       }
     }
