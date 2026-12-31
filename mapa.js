@@ -919,10 +919,17 @@
     });
     return ordem.map(function (k) { return grupos[k]; });
   }
+  function classeSelo_(cor) {
+    return 'rotulo-mc selo-pino ' + (cor === '#ef6c00' ? 'selo-laranja' : (cor === '#2E7A4F' ? 'selo-verde' : 'selo-vermelho'));
+  }
+  function selo_(marcador, texto, cor) {
+    marcador.bindTooltip(texto, { permanent: true, direction: 'top', offset: [0, -7], className: classeSelo_(cor) });
+  }
   function marcadorGrupo_(itens, lat, lng, corTipo) {
     var cor = corTipo;
     if (itens.some(function (i) { return i.andamento; })) cor = '#ef6c00';
-    else if (!itens.some(function (i) { return i.pendente; })) cor = '#2E7A4F';
+    else if (itens.some(function (i) { return i.pendente; })) cor = '#d32f2f';
+    else cor = '#2E7A4F';
     var gid = 'g' + (++grupoSeq);
     var icone = L.divIcon({
       className: '',
@@ -1015,14 +1022,15 @@
     agrupar_(paraMapaMc).forEach(function (g) {
       if (g.length === 1) {
         var it0 = g[0], p0 = it0.ponto;
+        var corMc = p0.atendido ? COR_ATENDIDO : (emAnd_('MC:' + p0.geocod) ? '#ef6c00' : COR_PENDENTE);
         var m = L.circleMarker([p0.lat, p0.lng], {
           radius: 6, color: '#ffffff', weight: 1.5,
-          fillColor: p0.atendido ? COR_ATENDIDO : (emAnd_('MC:' + p0.geocod) ? '#ef6c00' : COR_PENDENTE),
+          fillColor: corMc,
           fillOpacity: 0.9
         });
         m._ponto = p0;
         if (p0.geocod) {
-          m.bindTooltip(p0.geocod, { permanent: true, direction: 'top', offset: [0, -6], className: 'rotulo-mc' });
+          selo_(m, 'MC ' + p0.geocod, corMc);
           marcadores[p0.geocod.toUpperCase()] = m;
         }
         m.bindPopup(it0.html, { maxWidth: 320 });
@@ -2076,12 +2084,14 @@
     agrupar_(paraMapaBc).forEach(function (g) {
       if (g.length === 1) {
         var it0 = g[0], b0 = it0.item;
+        var corBc = b0.status === 'Atendida' ? '#2E7A4F' : (emAnd_('BALCÃO:' + b0.protocolo) ? '#ef6c00' : '#d32f2f');
         var m = L.circleMarker([it0.lat, it0.lng], {
           radius: 7, color: '#ffffff', weight: 1.5,
-          fillColor: b0.status === 'Atendida' ? '#2E7A4F' : (emAnd_('BALCÃO:' + b0.protocolo) ? '#ef6c00' : '#6a1b9a'),
+          fillColor: corBc,
           fillOpacity: it0.origem === 'SEDE' ? 0.65 : 0.9,
           dashArray: it0.origem === 'SEDE' ? '4 3' : null
         });
+        selo_(m, 'BALCÃO ' + b0.protocolo, corBc);
         m.bindPopup(it0.html, { maxWidth: 320 });
         m._demanda = { tipo: 'BALCAO', chave: b0.protocolo, gp: b0.gp };
         m.addTo(camadaBalcao);
@@ -2491,12 +2501,14 @@
     agrupar_(paraMapaOf).forEach(function (g) {
       if (g.length === 1) {
         var it0 = g[0], o0 = it0.item;
+        var corOf = o0.status === 'Concluído' ? '#2E7A4F' : (emAnd_('OFÍCIO:' + o0.numero) ? '#ef6c00' : '#d32f2f');
         var m = L.circleMarker([it0.lat, it0.lng], {
           radius: 7, color: '#ffffff', weight: 1.5,
-          fillColor: o0.status === 'Concluído' ? '#2E7A4F' : (emAnd_('OFÍCIO:' + o0.numero) ? '#ef6c00' : '#1565c0'),
+          fillColor: corOf,
           fillOpacity: it0.aprox ? 0.65 : 0.9,
           dashArray: it0.aprox ? '4 3' : null
         });
+        selo_(m, 'OFÍCIO ' + o0.numero, corOf);
         m.bindPopup(it0.html, { maxWidth: 320 });
         m._demanda = { tipo: 'OFICIO', chave: String(o0.linha), gp: o0.gp };
         m.addTo(camadaMpPj);
@@ -2661,11 +2673,13 @@
       if (g.length === 1) {
         var it0 = g[0], d0 = it0.item;
         var ea0 = emAnd_(d0.tipo + ':' + d0.codigo);
+        var corDd = d0.status === 'FINALIZADA' ? '#2E7A4F' : (ea0 ? '#ef6c00' : '#d32f2f');
         var m = L.circleMarker([it0.lat, it0.lng], {
           radius: 7, color: '#ffffff', weight: 1.5,
-          fillColor: d0.status === 'FINALIZADA' ? '#2E7A4F' : (ea0 ? '#ef6c00' : '#00897b'),
+          fillColor: corDd,
           fillOpacity: 0.9
         });
+        selo_(m, d0.tipo + ' ' + d0.codigo, corDd);
         m.bindPopup(it0.html, { maxWidth: 320 });
         m._demanda = { tipo: d0.tipo, chave: d0.codigo, gp: d0.gp };
         m.addTo(camadaDenDdu);
